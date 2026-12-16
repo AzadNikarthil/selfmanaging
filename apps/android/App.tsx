@@ -1,0 +1,130 @@
+import { useEffect, useMemo, useState } from "react";
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { StatusBar } from "expo-status-bar";
+import { useFonts } from "expo-font";
+import { BalooChettan2_500Medium, BalooChettan2_700Bold } from "@expo-google-fonts/baloo-chettan-2";
+import { AtkinsonHyperlegible_400Regular, AtkinsonHyperlegible_700Bold } from "@expo-google-fonts/atkinson-hyperlegible";
+import { createApi } from "@swa/api-client";
+import { activities, type Activity } from "@swa/content";
+import { color, dayTint, partOfDay, radius, touch, type PartOfDay } from "@swa/design";
+
+// Emulator reaches the laptop at 10.0.2.2; a phone uses the laptop's Wi-Fi IP via EXPO_PUBLIC_API_URL.
+const api = createApi(process.env.EXPO_PUBLIC_API_URL ?? "http://10.0.2.2:3000/api/v1");
+
+const greeting: Record<PartOfDay, string> = { morning: "Good morning", day: "Good afternoon", evening: "Good evening", night: "Still awake?" };
+const partName: Record<PartOfDay, string> = { morning: "This morning", day: "Through the day", evening: "This evening", night: "Before sleep" };
+const order: PartOfDay[] = ["morning", "day", "evening", "night"];
+
+function Counter({ act }: { act: Activity }) {
+  const goal = Number(act.config?.goal ?? 1);
+  const [n, setN] = useState(0);
+  const done = n >= goal;
+  return (
+    <View style={[s.tile, done && s.tileDone]} testID={`tile-${act.id}`}>
+      <View style={s.tileText}>
+        <Text style={s.name}>{act.title.en}</Text>
+        <Text style={s.hint}>{done ? "Done for today. Well looked after." : act.hint.en}</Text>
+      </View>
+      <View style={s.dots} accessibilityLabel={`${n} of ${goal}`} testID={`count-${act.id}`}>
+        {Array.from({ length: goal }, (_, i) => <View key={i} style={[s.dot, i < n && s.dotOn]} />)}
+      </View>
+      <Pressable style={s.add} accessibilityRole="button" accessibilityLabel={`Add one ${act.config?.unit ?? ""}`}
+        testID={`add-${act.id}`} onPress={() => setN((v) => v + 1)}>
+        <Text style={s.addText}>+</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+function Tile({ act, part }: { act: Activity; part: PartOfDay }) {
+  if (act.type === "counter") return <Counter act={act} />;
+  return (
+    <View style={[s.tile, part === "evening" && s.tileEvening]}>
+      <View style={s.tileText}>
+        <Text style={s.name}>{act.title.en}</Text>
+        <Text style={s.hint}>{act.hint.en}</Text>
+      </View>
+      <Pressable style={s.open} accessibilityRole="button"><Text style={s.openText}>Open</Text></Pressable>
+    </View>
+  );
+}
+
+export default function App() {
+  const [fontsLoaded] = useFonts({ BalooChettan2_500Medium, BalooChettan2_700Bold, AtkinsonHyperlegible_400Regular, AtkinsonHyperlegible_700Bold });
+  const now = partOfDay();
+  const [db, setDb] = useState<"checking" | "up" | "down">("checking");
+  useEffect(() => {
+    api.GET("/healthz").then(({ data }) => setDb(data?.db === "up" ? "up" : "down")).catch(() => setDb("down"));
+  }, []);
+
+  const plan = useMemo(() => {
+    const picked = ["water", "sleep_log", "no_harm", "micro_moves", "thermometer", "reflection", "gratitude", "sleep_hygiene"];
+    const start = order.indexOf(now);
+    return [...order.slice(start), ...order.slice(0, start)]
+      .map((p) => ({ part: p, items: activities.filter((x) => picked.includes(x.id) && x.when[0] === p) }))
+      .filter((g) => g.items.length);
+  }, [now]);
+
+  if (!fontsLoaded) return <View style={{ flex: 1, backgroundColor: color.mist }} />;
+  const tint = dayTint[now];
+  return (
+    <ScrollView style={{ backgroundColor: color.mist }} contentContainerStyle={{ paddingBottom: 48 }}>
+      <StatusBar style={now === "night" ? "light" : "dark"} />
+      <View style={[s.band, { backgroundColor: tint.bg }]}>
+        <Text style={[s.h1, { color: tint.fg }]}>{greeting[now]}</Text>
+        <Text style={[s.bandP, { color: tint.fg }]}>Pick one small thing. That is enough for now.</Text>
+      </View>
+      <View style={s.body}>
+        {plan.map((g) => (
+          <View key={g.part} style={s.part}>
+            <Text style={s.h2} accessibilityRole="header">{partName[g.part]}</Text>
+            <View style={{ gap: 10 }}>{g.items.map((x) => <Tile key={x.id} act={x} part={g.part} />)}</View>
+          </View>
+        ))}
+        <View style={s.help}>
+          <Text style={s.helpTitle}>If it gets heavy</Text>
+          <Text style={s.p}>
+            Tele-MANAS is free and open all day and night:{" "}
+            <Text style={s.link} onPress={() => Linking.openURL("tel:14416")}>call 14416</Text>.
+          </Text>
+        </View>
+        <View style={s.status} testID="server-status" accessibilityLabel={`server ${db}`}>
+          <View style={[s.statusDot, db === "up" && { backgroundColor: color.leaf }, db === "down" && { backgroundColor: color.sun }]} />
+          <Text style={s.statusText}>
+            {db === "checking" ? "Connecting…" : db === "up" ? "Saved to your account" : "Offline. Your entries will wait here."}
+          </Text>
+        </View>
+      </View>
+    </ScrollView>
+  );
+}
+
+const s = StyleSheet.create({
+  band: { paddingTop: 64, paddingBottom: 32, paddingHorizontal: 24, borderBottomLeftRadius: 32, borderBottomRightRadius: 32 },
+  h1: { fontFamily: "BalooChettan2_700Bold", fontSize: 38, lineHeight: 44 },
+  bandP: { fontFamily: "AtkinsonHyperlegible_400Regular", fontSize: 17, opacity: 0.85, marginTop: 4 },
+  body: { paddingHorizontal: 16 },
+  part: { marginTop: 32 },
+  h2: { fontFamily: "BalooChettan2_500Medium", fontSize: 20, color: color.kayal, marginBottom: 12 },
+  tile: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: touch, paddingVertical: 14, paddingHorizontal: 16,
+    backgroundColor: color.paper, borderWidth: 1, borderColor: color.line, borderRadius: radius.tile },
+  tileDone: { borderColor: color.leaf, backgroundColor: "#F3F8F3" },
+  tileEvening: { borderLeftWidth: 4, borderLeftColor: color.dusk },
+  tileText: { flex: 1 },
+  name: { fontFamily: "AtkinsonHyperlegible_700Bold", fontSize: 17, color: color.ink },
+  hint: { fontFamily: "AtkinsonHyperlegible_400Regular", fontSize: 15, color: color.muted, marginTop: 2 },
+  p: { fontFamily: "AtkinsonHyperlegible_400Regular", fontSize: 17, color: color.ink, lineHeight: 26 },
+  dots: { flexDirection: "row", gap: 3 },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: color.line },
+  dotOn: { backgroundColor: color.leaf },
+  add: { width: 48, height: 48, borderRadius: 24, backgroundColor: color.kayal, alignItems: "center", justifyContent: "center" },
+  addText: { color: "#fff", fontSize: 24, lineHeight: 28 },
+  open: { borderWidth: 1, borderColor: color.kayal, borderRadius: radius.pill, paddingVertical: 10, paddingHorizontal: 18 },
+  openText: { fontFamily: "AtkinsonHyperlegible_700Bold", color: color.kayal, fontSize: 16 },
+  help: { marginTop: 36, padding: 20, borderRadius: radius.tile, backgroundColor: color.paper, borderWidth: 1, borderColor: color.line },
+  helpTitle: { fontFamily: "BalooChettan2_500Medium", fontSize: 19, color: color.kayal, marginBottom: 2 },
+  link: { fontFamily: "AtkinsonHyperlegible_700Bold", color: color.kayal, textDecorationLine: "underline" },
+  status: { marginTop: 24, flexDirection: "row", alignItems: "center", gap: 8 },
+  statusDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: color.muted },
+  statusText: { fontFamily: "AtkinsonHyperlegible_400Regular", fontSize: 14, color: color.muted },
+});

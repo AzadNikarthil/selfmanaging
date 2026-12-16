@@ -1,0 +1,22 @@
+appId: app.selfmanaging
+name: Today screen talks to the server and logs water
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Water"
+    timeout: 30000
+- tapOn:
+    id: "add-water"
+- tapOn:
+    id: "add-water"
+- assertVisible:
+    id: "count-water"
+    label: "2 of 8"
+- scrollUntilVisible:
+    element: "call 14416"
+- assertVisible: "If it gets heavy"
+# server status sits at the bottom of the list, below the helpline
+- scrollUntilVisible:
+    element: "Saved to your account"
+    timeout: 30000

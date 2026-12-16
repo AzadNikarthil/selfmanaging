@@ -1,0 +1,11 @@
+{
+  "name": "swa",
+  "private": true,
+  "scripts": {
+    "gen:api": "pnpm --filter @swa/api-client gen",
+    "dev:server": "pnpm --filter @swa/server dev",
+    "dev:web": "pnpm --filter @swa/web dev",
+    "test": "NODE_ENV=test pnpm -r --if-present test",
+    "e2e": "bash scripts/e2e.sh"
+  }
+}

@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mental Well-being Companion App — Requirements (Draft v0.1)</title>
+<style>
+  @page { size: A4; margin: 18mm 17mm 18mm 17mm; }
+  :root { --ink:#1d2430; --muted:#5b6472; --accent:#1f5f7a; --soft:#eef4f7; --line:#d5dde3; --warn:#8a4b0f; --warnbg:#fbf3e8; }
+  * { box-sizing: border-box; }
+  body { font-family: "Noto Sans", "DejaVu Sans", Arial, sans-serif; color: var(--ink); font-size: 10.2pt; line-height: 1.5; margin: 0; }
+  h1 { font-size: 21pt; line-height: 1.2; margin: 0 0 4pt; color: var(--accent); letter-spacing: -0.2pt; }
+  .sub { color: var(--muted); font-size: 10pt; margin-bottom: 10pt; }
+  .meta { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6pt; border-top: 2px solid var(--accent); border-bottom: 1px solid var(--line); padding: 7pt 0; margin-bottom: 14pt; font-size: 8.8pt; }
+  .meta b { display: block; color: var(--muted); font-weight: 600; font-size: 7.6pt; text-transform: uppercase; letter-spacing: .5pt; }
+  h2 { font-size: 13pt; color: var(--accent); margin: 18pt 0 6pt; padding-bottom: 3pt; border-bottom: 1px solid var(--line); break-after: avoid; }
+  h3 { font-size: 10.8pt; margin: 11pt 0 4pt; break-after: avoid; }
+  p { margin: 0 0 6pt; }
+  ul, ol { margin: 0 0 7pt; padding-left: 15pt; }
+  li { margin: 0 0 2.5pt; }
+  table { width: 100%; border-collapse: collapse; margin: 4pt 0 9pt; font-size: 9pt; break-inside: avoid; }
+  th { text-align: left; background: var(--soft); color: var(--accent); font-weight: 600; }
+  th, td { border: 1px solid var(--line); padding: 4pt 6pt; vertical-align: top; }
+  tr { break-inside: avoid; }
+  .id { font-family: "DejaVu Sans Mono", monospace; font-size: 8.2pt; color: var(--accent); white-space: nowrap; }
+  .pri { font-size: 8pt; font-weight: 700; white-space: nowrap; }
+  .must { color: #1d6b3a; } .should { color: #8a6a0f; } .later { color: #6b6f78; }
+  .callout { background: var(--soft); border-left: 3px solid var(--accent); padding: 7pt 10pt; margin: 6pt 0 10pt; break-inside: avoid; }
+  .warn { background: var(--warnbg); border-left: 3px solid var(--warn); }
+  .warn b { color: var(--warn); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10pt; }
+  .small { font-size: 8.6pt; color: var(--muted); }
+  .levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7pt; margin: 4pt 0 10pt; }
+  .lvl { border: 1px solid var(--line); border-top: 3px solid var(--accent); padding: 6pt 8pt; font-size: 9pt; break-inside: avoid; }
+  .lvl b { display: block; font-size: 9.6pt; margin-bottom: 2pt; }
+  section { break-inside: auto; }
+</style>
+</head>
+<body>
+
+<h1>Mental Well-being Companion App</h1>
+<div class="sub">Requirements document: first draft based on the product discussion with the psychologist (domain expert)</div>
+<div class="meta">
+  <div><b>Version</b>Draft v0.1, 27 Nov 2026</div>
+  <div><b>Source</b>8 recorded discussions, 26 Nov 2026 (~78 min)</div>
+  <div><b>Status</b>For review. Open questions in §11</div>
+</div>
+
+<h2>1. Purpose and vision</h2>
+<p>A self-managed <b>mental well-being</b> app: a process guide for anyone who wants to look after their mental health through small, regular, structured activities. It sits between generic habit and fitness trackers and clinical therapy apps such as CBT programmes. It is <b>general enough for anyone to use</b>, but grounded in mental-health practice and backed by real professionals when someone needs more support.</p>
+<div class="callout"><b>Core idea:</b> the user picks activities from a <b>master pool</b>. Nothing is mandatory. Starting with one activity a day, or one from a few sections, is enough. The app should <b>raise dopamine, not cortisol</b>: it encourages and rewards, and never punishes or pressures.</div>
+
+<h2>2. Guiding principles</h2>
+<ul>
+  <li><b>No forced targets.</b> "Do all 10 tasks" works for motivation apps but harms people with low mood: missing a target leads to demotivation, guilt and stress. Targets are optional and self-chosen.</li>
+  <li><b>Patterns over single days.</b> Insights look at weeks and months, because consistency matters more than any one day.</li>
+  <li><b>Effortless input.</b> For someone who is struggling, even typing "1" can feel like a burden. Prefer taps, swipes, emojis, yes/no and scales, with minimal typing.</li>
+  <li><b>Kind language.</b> The wording of questions, reminders and notifications is a core feature, e.g. "Okay, let's restart" after a two-week gap rather than "You missed 14 days".</li>
+  <li><b>Fun, game-like experience.</b> Rewards, small animations, emojis and avatars, so that using the app feels like play, not a chore.</li>
+  <li><b>Safety first.</b> Deeper emotional exercises are controlled, time-boxed, end with a cool-down, and are supervised where needed.</li>
+  <li><b>Not addictive.</b> The app should not encourage long sessions; it nudges people back to their lives.</li>
+</ul>
+
+<h2>3. Users and roles</h2>
+<table>
+  <tr><th style="width:22%">Role</th><th>Description</th><th style="width:30%">How they join</th></tr>
+  <tr><td><b>Client / user</b> (the discussion also says "patient")</td><td>Anyone using the app for their own well-being. Logs activities, moods, sleep and so on, and sees their own reports.</td><td>Open self-registration (free).</td></tr>
+  <tr><td><b>Professional</b> (psychologist, counsellor; called "doctor" in the discussion)</td><td>Monitors the clients linked to them, sees their logs and weekly reports, messages them, and can enter data on a client's behalf (e.g. during a weekly appointment).</td><td><b>Not self-registered.</b> Onboarded and verified by the admin (offline credential check, partner tie-ups).</td></tr>
+  <tr><td><b>Admin / platform</b></td><td>Manages content (activity pool, audio, video), professionals, events, automated reminders and safety rules.</td><td>Internal.</td></tr>
+  <tr><td><b>Event host</b> (later)</td><td>Runs workshops, talks or well-being days listed in the app.</td><td>Approved by the admin.</td></tr>
+</table>
+
+<h2>4. Support levels</h2>
+<div class="levels">
+  <div class="lvl"><b>Level 1: Self-managed</b>The app alone: automated reminders, logs, content and reports. No human supervision. Free.</div>
+  <div class="lvl"><b>Level 2: Supervised monitoring</b>A linked professional sees the client's data and can step in, e.g. "Your counsellor has messaged you" after a week without updates. <b>Needs the client's explicit consent.</b> Paid.</div>
+  <div class="lvl"><b>Level 3: Professional-managed</b>For clients who will not or cannot enter data themselves (e.g. severe depression). The professional enters data on their behalf and gives expert analysis and risk levels. Paid.</div>
+</div>
+<p><b>Input source must be tracked:</b> every entry records whether it was entered by the client, by a professional on their behalf, or automatically. Reports must be able to show these separately.</p>
+
+<h2>5. Functional requirements</h2>
+<p class="small">Priority: <span class="must">MUST</span> = MVP · <span class="should">SHOULD</span> = soon after MVP · <span class="later">LATER</span> = future phase.</p>
+
+<h3>5.1 Activity pool, planner and reminders</h3>
+<table>
+  <tr><th style="width:8%">ID</th><th>Requirement</th><th style="width:9%">Priority</th></tr>
+  <tr><td class="id">AP-1</td><td>A curated <b>master pool</b> of activities grouped into main sections and sub-sections (the expert's draft has about 8 sections and 40–60 sub-items). The admin can add, edit or retire activities.</td><td class="pri must">MUST</td></tr>
+  <tr><td class="id">AP-2</td><td>Three ways to set up a plan: <b>(a) ready template</b>, <b>(b) template plus the user's own choices</b>, <b>(c) fully personal</b>. Users can also state a goal and get a suggested template.</td><td class="pri must">MUST</td></tr>
+  <tr><td class="id">AP-3</td><td>Plan an activity with time and frequency (e.g. meditation 8–9 am every 2 days). Interval reminders are user-configurable (e.g. "every 3 hours" or "every 4 hours").</td><td class="pri must">MUST</td></tr>
+  <tr><td class="id">AP-4</td><td>Mark an activity done with one tap. Activities not marked done appear as not done in reports, without negative messaging.</td><td class="pri must">MUST</td></tr>
+  <tr><td class="id">AP-5</td><td>Logs can be viewed daily, weekly and monthly.</td><td class="pri must">MUST</td></tr>
+  <tr><td class="id">AP-6</td><td>Suggest adjustments based on what the user manages or finds hard.</td><td class="pri later">LATER</td></tr>
+</table>
+
+<h3>5.2 Self-care (physical and mental)</h3>
+<table>
+  <tr><th style="width:8%">ID</th><th>Requirement</th><th style="width:9%">Priority</th></tr>
+  <tr><td class="id">SC-1</td><td><b>Nourishment:</b> quick logs for water intake and food intake (several times a day).</td><td class="pri must">MUST</td></tr>
+  <tr><td class="id">SC-2</td><td><b>Personal hygiene:</b> log bathing, oiling and other personal care, with a count.</td><td class="pri must">MUST</td></tr>
+  <tr><td class="id">SC-3</td><td><b>Proximity hygiene:</b> care of one's surroundings, e.g. making the bed, cleaning the room, washing clothes. Long gaps in self-care can signal low mood or depression and should be visible as a pattern.</td><td class="pri must">MUST</td></tr>
+  <tr><td class="id">SC-4</td><td><b>Self-care check-in</b> (a reworded "no-harm contract"): "Have I done anything to take care of myself today?". This gives the feeling that "somebody is checking on me". <b>Never ask users to log self-harm</b>, because logging it can itself be traumatic.</td><td class="pri should">SHOULD</td></tr>
+</table>
+
+<h3>5.3 Sleep</h3>
+<table>
+  <tr><th style="width:8%">ID</th><th>Requirement</th><th style="width:9%">Priority</th></tr>
+  <tr><td class="id">SL-1</td><td><b>Sleep log</b>, entered in the morning: time to bed, approximate time of falling asleep, wake-up time, number of wake-ups or disturbances, dreams (yes/no).</td><td class="pri must">MUST</td></tr>
+  <tr><td class="id">SL-2</td><td>Measure <b>duration and quality, not clock time</b>, so night-shift workers who sleep in the day are handled correctly.</td><td class="pri must">MUST</td></tr>
+  <tr><td class="id">SL-3</td><td>Recognise <b>sleep compensation</b>: someone who usually sleeps 4 hours but has a long unrestricted sleep every 7–10 days has an acceptable pattern.</td><td class="pri should">SHOULD</td></tr>
+  <tr><td class="id">SL-4</td><td><b>Sleep hygiene education</b> (short cards or avatar-led): a clean bed used only for sleep, low light, cutting heavy fluid intake about 2 hours before bed while drinking enough during the day, and using the toilet before bed. Present these as guidance, not rules.</td><td class="pri should">SHOULD</td></tr>
+</table>
+
+<h3>5.4 Somatic (body) activities and relaxation</h3>
+<table>
+  <tr><th style="width:8%">ID</th><th>Requirement</th><th style="width:9%">Priority</th></tr>
+  <tr><td class="id">SO-1</td><td><b>Exercise snacking:</b> 30-second to 1-minute movement breaks (jumping jacks, 10 sit-ups) at user-set intervals during the workday, alongside regular exercise logging.</td><td class="pri must">MUST</td></tr>
+  <tr><td class="id">SO-2</td><td>Short <b>music and movement</b> sessions (30 s, 1 min or 5 min) with demo videos. Upbeat music to lift low mood instead of sad songs.</td><td class="pri should">SHOULD</td></tr>
+  <tr><td class="id">SO-3</td><td><b>Body-focused relaxation</b> (head-to-toe or toe-to-head), with recorded voice instructions based on the expert's standardised protocol.</td><td class="pri should">SHOULD</td></tr>
+  <tr><td class="id">SO-4</td><td>Relaxing audio (e.g. sea sounds, own-produced music). Ask the user what relaxes them and personalise. Outside songs can only be <b>linked out</b> (YouTube or Spotify), not hosted, because of copyright.</td><td class="pri should">SHOULD</td></tr>
+  <tr><td class="id">SO-5</td><td>Optional: the user sings or records something and hears it played back, as a light, fun activity.</td><td class="pri later">LATER</td></tr>
+</table>
+
+<h3>5.5 Emotion and mood tracking</h3>
+<table>
+  <tr><th style="width:8%">ID</th><th>Requirement</th><th style="width:9%">Priority</th></tr>
+  <tr><td class="id">EM-1</td><td><b>Daily "How was your day?"</b> for every user regardless of gender, using emojis or a 1–5 / 1–10 scale. Subjective, one tap.</td><td class="pri must">MUST</td></tr>
+  <tr><td class="id">EM-2</td><td>An <b>"okayness" / happiness index</b> built from the user's subjective answers combined with other logs (sleep, self-care, activity). Indirect questions help when people are unwilling to report sadness directly.</td><td class="pri should">SHOULD</td></tr>
+  <tr><td class="id">EM-3</td><td><b>Cycle-linked mood tracking</b> (opt-in): the user enters only the period start date. The app works out the phases (menstruation, post-menstruation, pre-ovulation, ovulation ~3 days, post-ovulation, PMS) and lines mood up against them in a calendar view, so the user can see patterns over about 6 months ("I was angry because I was in PMS").</td><td class="pri should">SHOULD</td></tr>
+  <tr><td class="id">EM-4</td><td>Gentle follow-up questions when the data conflict, e.g. "You felt happy but weren't productive. What got in the way?"</td><td class="pri later">LATER</td></tr>
+</table>
+
+<h3>5.6 Journaling and reflection</h3>
+<ul>
+  <li><span class="id">JR-1</span> Lists such as "activities that make me happy" and "activities that relax me". The user writes their own first; a pool of about 50 suggestions helps if they get stuck. <span class="pri should">SHOULD</span></li>
+  <li><span class="id">JR-2</span> Daily reflection in a word or one sentence; affirmations; appreciation. Done morning, evening or weekly. <span class="pri should">SHOULD</span></li>
+  <li><span class="id">JR-3</span> Boundaries, safety-net and further CBT-style tools (thought charts, "train your brain"): <b>out of scope for now</b>. These belong to a specialised later phase. <span class="pri later">LATER</span></li>
+</ul>
+
+<h3>5.7 Inner conversations (supervised level only)</h3>
+<p>Letter or voice "conversations" with oneself or with another person (a parent, teacher, partner and so on) at a chosen <b>time point</b>, e.g. today's self to oneself in 2015, or to a future successful self in 2040. This is based on psychodrama: the user voices what they needed to hear (e.g. "being understood", an apology). The other person can be shown as an avatar.</p>
+<ul>
+  <li><span class="id">IC-1</span> <b>One-way expression only.</b> No AI-generated replies from "the other person", because they are unpredictable and could cause harm. <span class="pri later">LATER</span></li>
+  <li><span class="id">IC-2</span> Time and word limits. On reaching the limit, a calm automatic message ("You've shared a lot today. Take a deep breath, let's continue another day"). <span class="pri later">LATER</span></li>
+  <li><span class="id">IC-3</span> A mandatory <b>cool-down on exit</b>: deep breathing, grounding, calming music. <span class="pri later">LATER</span></li>
+  <li><span class="id">IC-4</span> Available only with professional supervision (Level 2/3), because of the risk of re-triggering trauma. <span class="pri later">LATER</span></li>
+</ul>
+
+<h3>5.8 Safety: grounding and de-escalation</h3>
+<table>
+  <tr><th style="width:8%">ID</th><th>Requirement</th><th style="width:9%">Priority</th></tr>
+  <tr><td class="id">SF-1</td><td><b>Grounding exercise</b> (5 senses): name 5 things you see, 4 sounds, 3 things to touch, 2 smells, 1 taste. Context variants, e.g. tastes while eating, smells in a crowd.</td><td class="pri must">MUST</td></tr>
+  <tr><td class="id">SF-2</td><td>When distress is detected (e.g. long or intense sessions), show a gentle pop-up: grounding, breathing, or a light, unrelated funny puzzle. Humour must never mock or body-shame.</td><td class="pri should">SHOULD</td></tr>
+  <tr><td class="id">SF-3</td><td>Escalation path: the app can recommend professional support and show the level ("mid", "critical – immediate attention required") based on expert review of logs (Level 2/3). Show helpline information.</td><td class="pri should">SHOULD</td></tr>
+</table>
+
+<h3>5.9 Reports and the professional dashboard</h3>
+<ul>
+  <li><span class="id">RP-1</span> The client sees their own weekly and monthly patterns (calendar and trend views). <span class="pri must">MUST</span></li>
+  <li><span class="id">RP-2</span> Professional dashboard: list of linked clients, each client's current pattern and weekly report, entries by source (self / professional / automatic), and messaging. <span class="pri should">SHOULD</span></li>
+  <li><span class="id">RP-3</span> The professional can enter data on a client's behalf during appointments. <span class="pri should">SHOULD</span></li>
+</ul>
+
+<h3>5.10 Engagement: avatars and rewards</h3>
+<ul>
+  <li><span class="id">EN-1</span> Choose an avatar from a list (child-like, own-likeness and other styles). Avatars can also explain concepts such as sleep hygiene. <span class="pri should">SHOULD</span></li>
+  <li><span class="id">EN-2</span> Rewards for completion: animations, emojis, "you have earned…", game-style feedback. Reminders feel like rewards, not reprimands. <span class="pri must">MUST</span></li>
+</ul>
+
+<h3>5.11 Events and workshops</h3>
+<ul>
+  <li><span class="id">EV-1</span> List well-being events: talks (Mental Health Day, dementia, learning disability), half-day or full-day participatory workshops, psychodrama groups, and "wellness days" (e.g. a backwater-side day with an ice-breaker, a talk, then art, music or walking tracks). <span class="pri later">LATER</span></li>
+  <li><span class="id">EV-2</span> Targeted invitations by interest or category (e.g. artists get art workshops), paid tickets with a platform commission, and discounts for app users. <span class="pri later">LATER</span></li>
+  <li><span class="id">EV-3</span> Capacity guidance: talks up to ~200 people, interactive sessions ~50–60, participatory sessions ~20 maximum (depending on space). Trained support staff must be present for sessions where participants may be triggered. <span class="pri later">LATER</span></li>
+</ul>
+
+<h2>6. User-experience requirements</h2>
+<div class="two">
+<ul>
+  <li>Short questions, never 4–5-sentence prompts.</li>
+  <li>Input by tap, swipe, emoji or yes/no, with typing optional.</li>
+  <li>A calm colour palette and page design suited to low-energy states.</li>
+  <li>A daily view shows only what is needed today (one or two items); history and analysis sit elsewhere.</li>
+</ul>
+<ul>
+  <li>The app does the work behind the scenes (e.g. derives cycle phases from one date).</li>
+  <li>Encouraging copy for gaps and restarts; no shaming.</li>
+  <li>Bilingual: Malayalam and English.</li>
+  <li>Designed to discourage excessive screen time.</li>
+</ul>
+</div>
+<div class="callout">The expert's view: the logic is simple. <b>The main challenge is presentation</b>: UI, wording and making data entry effortless.</div>
+
+<h2>7. Safety, ethics, legal and privacy</h2>
+<div class="callout warn"><b>Risk:</b> this app deals with people's minds. If a user harms themselves after using a deep emotional exercise, the consequences (human and legal) are serious. Deep features (inner conversations, CBT tools) must not ship without supervision, safety rails and legal review.</div>
+<ul>
+  <li><b>Consent:</b> explicit opt-in before any professional can see a client's data (Level 2/3), and the client can withdraw it.</li>
+  <li><b>Verification:</b> professionals are verified offline before access; nobody can self-declare as a "doctor".</li>
+  <li><b>Sensitive data:</b> mental-health, mood and menstrual data need encryption, minimal collection and clear privacy terms in line with Indian data-protection law (DPDP Act). Any use of aggregated data (e.g. for events or research) must be anonymised and consented.</li>
+  <li><b>No AI therapist:</b> in contrast to open-ended chatbots, this is a <b>controlled environment</b>, which is its main differentiator.</li>
+  <li><b>Copyright:</b> host only own or licensed audio and video; link out for third-party songs.</li>
+</ul>
+
+<h2>8. Business model (as discussed)</h2>
+<table>
+  <tr><th style="width:28%">Stream</th><th>Notes</th></tr>
+  <tr><td>Free tier</td><td>Level 1 self-managed features for all clients, to build the user base.</td></tr>
+  <tr><td>Paid supervision / consultation</td><td>Level 2/3: the client chooses a professional from a listed panel and pays (per consultation or monthly). Professionals gain clients and a record-keeping tool.</td></tr>
+  <tr><td>Premium activities</td><td>Higher-level modules (e.g. inner work) unlocked with supervision.</td></tr>
+  <tr><td>Events and workshops</td><td>Ticketed events with a platform commission; partner professionals (e.g. about 10 psychologists in Kochi) as allies.</td></tr>
+  <tr><td>Outreach</td><td>Talks in IT parks (e.g. Infopark), a high-stress, tech-savvy audience, introducing the app once it is live.</td></tr>
+</table>
+
+<h2>9. Suggested phasing</h2>
+<table>
+  <tr><th style="width:16%">Phase</th><th>Scope</th></tr>
+  <tr><td><b>MVP</b></td><td>Registration and profile; activity pool and planner (templates, custom); reminders; one-tap logs; self-care, sleep log and exercise snacking; daily mood check-in; grounding exercise; rewards and kind notifications; weekly and monthly reports; bilingual UI.</td></tr>
+  <tr><td><b>Phase 2</b></td><td>Verified professional accounts, consent and linking; professional dashboard and on-behalf entry; messaging; okayness index; cycle-linked mood; journaling lists; relaxation and movement media; avatars.</td></tr>
+  <tr><td><b>Phase 3</b></td><td>Supervised inner conversations with cool-down; distress detection; events marketplace and payments; CBT-style tools.</td></tr>
+</table>
+
+<h2>10. Non-functional requirements</h2>
+<ul>
+  <li>Mobile-first (Android first; iOS to confirm), with offline logging that syncs later.</li>
+  <li>Role-based access control and an audit trail of who viewed or entered client data.</li>
+  <li>Encrypted at rest and in transit; data export and account deletion on request.</li>
+  <li>Low hosting cost at launch (only the free tier is running at first).</li>
+</ul>
+
+<h2>11. Open questions</h2>
+<ol>
+  <li>Final list of sections and activities for the MVP (the expert will finish the descriptions; sections 1–4 are drafted).</li>
+  <li>Product name, and final terms for roles ("client" vs "patient", "professional" vs "doctor").</li>
+  <li>Professional verification criteria and the onboarding process.</li>
+  <li>Pricing for consultations and supervision, and the commission on events.</li>
+  <li>Whether the "no-harm / self-care contract" stays in self-care or moves to the supervised level.</li>
+  <li>The source of music and video content (own production vs links).</li>
+  <li>Legal review: disclaimers, consent and data-protection compliance.</li>
+  <li>Target platforms and tech stack; budget and timeline.</li>
+</ol>
+
+<p class="small" style="margin-top:14pt">Prepared from machine transcripts of the 26 Nov 2026 recordings (a separate Word document holds the full verbatim transcripts). Points are paraphrased and organised; please check them against the discussion before finalising.</p>
+</body>
+</html>

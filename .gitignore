@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env
+*.log
+audio/
+.expo/
+android/build/
+apps/android/android/
+test-results/
+playwright-report/
