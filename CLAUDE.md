@@ -54,6 +54,13 @@ Laptop has 15 GB RAM + 2 GB swap. A full Android build plus the emulator, Chrome
 Rules: always `source scripts/env.sh` before building; build first, then start the emulator; close Chrome tabs and extra agent sessions during native builds;
 after building run `cd apps/android/android && ./gradlew --stop` (the idle Gradle daemon keeps ~4 GB).
 
+## MVP defaults (16 Dec 2026, until Azad says otherwise)
+
+Status: Phase 0 done (E2E green). Next: MVP, starting with auth.
+Email + password auth (JWT 15 min + rotating refresh, mailpit for dev mail); 18+ only, short privacy notice drafted for Azad to approve;
+helplines = Tele-MANAS 14416 only; #17 Safety net = placeholder screen; #18–19 hidden until text arrives;
+EN only in UI until Malayalam is approved (language switch built, falls back to EN).
+
 ## Architecture
 
 Decided 14 Dec 2026: client–server with a REST API (`/api/v1`, OpenAPI-first); clients = web app + Android app (iOS later).
