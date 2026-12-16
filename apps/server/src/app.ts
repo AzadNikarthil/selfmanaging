@@ -1,21 +1,43 @@
-import { readFileSync } from "node:fs";
 import Fastify from "fastify";
 import cors from "@fastify/cors";
+import jwt from "@fastify/jwt";
+import rateLimit from "@fastify/rate-limit";
 import swagger from "@fastify/swagger";
 import swaggerUi from "@fastify/swagger-ui";
 import pg from "pg";
-import { parse } from "yaml";
+import ajvFormats from "ajv-formats";
 import { config } from "./config.js";
+import { sharedSchema, spec } from "./spec.js";
+import { authRoutes } from "./auth/routes.js";
 
-export const specPath = new URL("../../../openapi.yaml", import.meta.url);
+export { specPath } from "./spec.js";
 
-export async function buildApp(opts: { databaseUrl?: string } = {}) {
-  const app = Fastify({ logger: process.env.NODE_ENV !== "test" });
+// ajv-formats is CommonJS; under NodeNext its plugin sits on .default.
+const formats = ((ajvFormats as unknown as { default?: unknown }).default ?? ajvFormats) as never;
+
+export async function buildApp(opts: { databaseUrl?: string; authRateLimit?: number } = {}) {
+  const app = Fastify({
+    logger: process.env.NODE_ENV !== "test",
+    // reject unknown fields instead of silently dropping them (spec says additionalProperties: false)
+    ajv: { customOptions: { removeAdditional: false }, plugins: [formats] },
+  });
   const pool = new pg.Pool({ connectionString: opts.databaseUrl ?? config.databaseUrl, max: 10 });
   app.addHook("onClose", () => pool.end());
 
+  app.addSchema(sharedSchema);
+  // Every error leaves as { error, message } (the spec's Error schema); never leak internals.
+  app.setErrorHandler((e: { statusCode?: number; validation?: unknown; message: string }, req, reply) => {
+    const status = e.statusCode ?? 500;
+    if (e.validation) return reply.code(400).send({ error: "bad_request", message: e.message });
+    if (status === 429) return reply.code(429).send({ error: "too_many_requests", message: "Too many attempts. Please wait a minute." });
+    if (status >= 500) req.log.error(e);
+    return reply.code(status).send({ error: status >= 500 ? "server_error" : "bad_request", message: status >= 500 ? "Something went wrong." : e.message });
+  });
+
   await app.register(cors, { origin: config.corsOrigins });
-  await app.register(swagger, { mode: "static", specification: { document: parse(readFileSync(specPath, "utf8")) } });
+  await app.register(rateLimit, { global: false });
+  await app.register(jwt, { secret: config.jwtSecret });
+  await app.register(swagger, { mode: "static", specification: { document: spec } });
   await app.register(swaggerUi, { routePrefix: "/docs" });
 
   await app.register(
@@ -31,6 +53,7 @@ export async function buildApp(opts: { databaseUrl?: string } = {}) {
           .code(db === "up" ? 200 : 503)
           .send({ status: db === "up" ? "ok" : "degraded", db, version: config.version });
       });
+      await api.register(authRoutes, { pool, rateMax: opts.authRateLimit ?? config.authRateLimit });
     },
     { prefix: "/api/v1" },
   );
