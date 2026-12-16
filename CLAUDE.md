@@ -15,7 +15,7 @@ optional professional supervision, events). Source material is 8 recorded discus
 
 ## Repository
 
-GitHub: `git@github.com:AzadNikarthil/selfmanaging.git` (private), branch `main`; repo-local git identity Azad. Push over SSH (no `gh` CLI installed).
+GitHub: `git@github.com:AzadNikarthil/selfmanaging.git` (public; Azad OK with transcripts + requirements being public, 16 Dec 2026), branch `main`; repo-local git identity Azad. Push over SSH (no `gh` CLI installed).
 
 ## Layout
 
