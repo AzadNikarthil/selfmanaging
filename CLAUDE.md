@@ -13,6 +13,10 @@ Planning for a **mental well-being companion app** (self-managed activity pool, 
 optional professional supervision, events). Source material is 8 recorded discussions with a psychologist
 (26 Nov 2026), originally WhatsApp voice notes in Azad's "Message yourself" chat.
 
+## Repository
+
+GitHub: `git@github.com:AzadNikarthil/selfmanaging.git` (private), branch `main`; repo-local git identity Azad. Push over SSH (no `gh` CLI installed).
+
 ## Layout
 
 - `openapi.yaml` — REST contract (`/api/v1`), source of truth for server + both clients.
