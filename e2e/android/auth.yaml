@@ -1,0 +1,33 @@
+appId: app.selfmanaging
+name: Sign up, stay signed in after restart, sign out, sign back in
+---
+- runFlow: subflows/signup.yaml
+- scrollUntilVisible: { element: "Signed in as Anu" }
+# session survives an app restart (SecureStore)
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Water"
+    timeout: 30000
+- scrollUntilVisible: { element: { id: "sign-out" } }
+- tapOn: { id: "sign-out" }
+- assertVisible: "A small space for you"
+# wrong password → calm message
+- tapOn: { id: "tab-login" }
+- tapOn: { id: "input-email" }
+- inputText: ${output.email}
+- tapOn: { id: "input-password" }
+- inputText: "not-the-one"
+- hideKeyboard
+- tapOn: { id: "auth-submit" }
+- assertVisible: "That email and password do not match."
+# right password
+- tapOn: { id: "input-password" }
+- eraseText: 20
+- inputText: "calm-water-42"
+- hideKeyboard
+- tapOn: { id: "auth-submit" }
+- extendedWaitUntil:
+    visible: "Water"
+    timeout: 15000
+- scrollUntilVisible: { element: "Signed in as Anu" }

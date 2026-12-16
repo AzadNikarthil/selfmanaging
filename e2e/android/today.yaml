@@ -1,11 +1,7 @@
 appId: app.selfmanaging
 name: Today screen talks to the server and logs water
 ---
-- launchApp:
-    clearState: true
-- extendedWaitUntil:
-    visible: "Water"
-    timeout: 30000
+- runFlow: subflows/signup.yaml
 - tapOn:
     id: "add-water"
 - tapOn:

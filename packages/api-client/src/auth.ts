@@ -54,11 +54,13 @@ export function createAuth(baseUrl: string, store: TokenStore) {
       bodies.set(request, request.clone());
       return request;
     },
+    // Return undefined to keep the response: returning the same object fails openapi-fetch's
+    // instanceof Response check on React Native.
     async onResponse({ request, response }) {
-      if (response.status !== 401 || !session || isAuthPath(request.url)) return response;
+      if (response.status !== 401 || !session || isAuthPath(request.url)) return undefined;
       const s = await refresh();
       const again = bodies.get(request);
-      if (!s || !again) return response;
+      if (!s || !again) return undefined;
       again.headers.set("Authorization", `Bearer ${s.accessToken}`);
       return fetch(again);
     },

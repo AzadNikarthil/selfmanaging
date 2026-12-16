@@ -4,12 +4,14 @@ import { StatusBar } from "expo-status-bar";
 import { useFonts } from "expo-font";
 import { BalooChettan2_500Medium, BalooChettan2_700Bold } from "@expo-google-fonts/baloo-chettan-2";
 import { AtkinsonHyperlegible_400Regular, AtkinsonHyperlegible_700Bold } from "@expo-google-fonts/atkinson-hyperlegible";
-import { createApi } from "@swa/api-client";
+import type { User } from "@swa/api-client";
 import { activities, type Activity } from "@swa/content";
 import { color, dayTint, partOfDay, radius, touch, type PartOfDay } from "@swa/design";
 
-// Emulator reaches the laptop at 10.0.2.2; a phone uses the laptop's Wi-Fi IP via EXPO_PUBLIC_API_URL.
-const api = createApi(process.env.EXPO_PUBLIC_API_URL ?? "http://10.0.2.2:3000/api/v1");
+import { auth } from "./auth";
+import Welcome from "./Welcome";
+
+const api = auth.api;
 
 const greeting: Record<PartOfDay, string> = { morning: "Good morning", day: "Good afternoon", evening: "Good evening", night: "Still awake?" };
 const partName: Record<PartOfDay, string> = { morning: "This morning", day: "Through the day", evening: "This evening", night: "Before sleep" };
@@ -51,6 +53,21 @@ function Tile({ act, part }: { act: Activity; part: PartOfDay }) {
 
 export default function App() {
   const [fontsLoaded] = useFonts({ BalooChettan2_500Medium, BalooChettan2_700Bold, AtkinsonHyperlegible_400Regular, AtkinsonHyperlegible_700Bold });
+  const [user, setUser] = useState<User | null | undefined>(undefined); // undefined = still loading
+  useEffect(() => {
+    const off = auth.onChange(setUser);
+    auth.init().then(async (u) => {
+      setUser(u);
+      if (u) await auth.api.GET("/me").catch(() => {}); // refreshes, or signs out if the saved session is dead
+    });
+    return () => { off(); };
+  }, []);
+  if (!fontsLoaded || user === undefined) return <View style={{ flex: 1, backgroundColor: color.mist }} />;
+  if (!user) return <><StatusBar style="light" /><Welcome /></>;
+  return <Today user={user} />;
+}
+
+function Today({ user }: { user: User }) {
   const now = partOfDay();
   const [db, setDb] = useState<"checking" | "up" | "down">("checking");
   useEffect(() => {
@@ -65,7 +82,6 @@ export default function App() {
       .filter((g) => g.items.length);
   }, [now]);
 
-  if (!fontsLoaded) return <View style={{ flex: 1, backgroundColor: color.mist }} />;
   const tint = dayTint[now];
   return (
     <ScrollView style={{ backgroundColor: color.mist }} contentContainerStyle={{ paddingBottom: 48 }}>
@@ -93,6 +109,12 @@ export default function App() {
           <Text style={s.statusText}>
             {db === "checking" ? "Connecting…" : db === "up" ? "Saved to your account" : "Offline. Your entries will wait here."}
           </Text>
+        </View>
+        <View style={s.account}>
+          <Text style={[s.statusText, { flex: 1 }]}>Signed in as {user.displayName ?? user.email}</Text>
+          <Pressable style={s.open} onPress={() => auth.logout()} accessibilityRole="button" testID="sign-out">
+            <Text style={s.openText}>Sign out</Text>
+          </Pressable>
         </View>
       </View>
     </ScrollView>
@@ -126,5 +148,6 @@ const s = StyleSheet.create({
   link: { fontFamily: "AtkinsonHyperlegible_700Bold", color: color.kayal, textDecorationLine: "underline" },
   status: { marginTop: 24, flexDirection: "row", alignItems: "center", gap: 8 },
   statusDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: color.muted },
+  account: { marginTop: 16, flexDirection: "row", alignItems: "center", gap: 12 },
   statusText: { fontFamily: "AtkinsonHyperlegible_400Regular", fontSize: 14, color: color.muted },
 });
