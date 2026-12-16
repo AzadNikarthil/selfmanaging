@@ -51,3 +51,4 @@ export const activities: Activity[] = [
   a(18, "thermometer", "emotional", "scale_note", ["morning", "day", "evening"], "How warm or heavy do I feel?", "Feelings thermometer", { min: 0, max: 10 }),
   a(19, "mood_diary", "emotional", "scale_note", ["evening"], "Mood diary", "What happened, how it felt, how I showed it", { fields: ["reason", "experience", "expression"] }),
 ];
+export * from "./privacy";

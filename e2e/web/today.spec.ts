@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { signUp } from "./helpers";
 
 test("Today screen talks to the server and logs water", async ({ page }) => {
-  await page.goto("/");
+  await signUp(page);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByTestId("server-status")).toHaveAttribute("data-state", "up");
 
@@ -14,7 +15,8 @@ test("Today screen talks to the server and logs water", async ({ page }) => {
 });
 
 test("shows offline message when the API is down", async ({ page }) => {
+  await signUp(page);
   await page.route("**/api/v1/healthz", (r) => r.fulfill({ status: 503, json: { status: "degraded", db: "down", version: "x" } }));
-  await page.goto("/");
+  await page.reload();
   await expect(page.getByTestId("server-status")).toHaveAttribute("data-state", "down");
 });

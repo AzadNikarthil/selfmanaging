@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { createApi } from "@swa/api-client";
 import { activities, type Activity } from "@swa/content";
 import { dayTint, partOfDay, type PartOfDay } from "@swa/design";
+import type { User } from "@swa/api-client";
+import { auth } from "./auth";
+import Welcome from "./Welcome";
 
 const api = createApi("/api/v1");
 const greeting: Record<PartOfDay, string> = {
@@ -43,6 +46,21 @@ function Tile({ act, part }: { act: Activity; part: PartOfDay }) {
 }
 
 export default function App() {
+  const [user, setUser] = useState<User | null | undefined>(undefined); // undefined = still loading
+  useEffect(() => {
+    const off = auth.onChange(setUser);
+    auth.init().then(async (u) => {
+      setUser(u);
+      if (u) await auth.api.GET("/me"); // refreshes or signs out if the saved session is stale
+    });
+    return () => { off(); };
+  }, []);
+  if (user === undefined) return null;
+  if (!user) return <Welcome />;
+  return <Today user={user} />;
+}
+
+function Today({ user }: { user: User }) {
   const now = partOfDay();
   const [db, setDb] = useState<"checking" | "up" | "down">("checking");
   useEffect(() => {
@@ -79,6 +97,10 @@ export default function App() {
       <p className="status" data-state={db} data-testid="server-status">
         <i />{db === "checking" ? "Connecting…" : db === "up" ? "Saved to your account" : "Offline. Your entries will wait here."}
       </p>
+      <div className="account">
+        <span>Signed in as {user.displayName ?? user.email}</span>
+        <button className="ghost" onClick={() => auth.logout()}>Sign out</button>
+      </div>
     </main>
   );
 }

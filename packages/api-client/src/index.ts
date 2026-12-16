@@ -7,3 +7,4 @@ export type Schemas = components["schemas"];
 export function createApi(baseUrl: string) {
   return createClient<paths>({ baseUrl });
 }
+export * from "./auth";

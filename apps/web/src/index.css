@@ -45,3 +45,25 @@ button { font: inherit; color: inherit; }
 .status i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
 .status[data-state="up"] i { background: var(--leaf); }
 .status[data-state="down"] i { background: var(--sun); }
+
+/* Welcome / account */
+.band.welcome { background: var(--kayal); color: #fff; }
+.switch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 24px 0 8px; padding: 4px; background: var(--paper); border: 1px solid var(--line); border-radius: 999px; }
+.switch button { min-height: 48px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: 700 1rem var(--body); cursor: pointer; }
+.switch button[aria-selected="true"] { background: var(--kayal); color: #fff; }
+.form { display: grid; gap: 16px; margin-top: 16px; }
+.form label, .form .field { display: grid; gap: 6px; font-weight: 700; }
+.form input:not([type="checkbox"]) { min-height: var(--touch); padding: 0 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); font: 400 1rem var(--body); color: var(--ink); width: 100%; }
+.form .opt { font-weight: 400; color: var(--muted); font-size: .9rem; }
+.pw { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.ghost { min-height: var(--touch); padding: 0 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); color: var(--kayal); font-weight: 700; cursor: pointer; }
+.check { display: flex !important; align-items: center; gap: 12px; min-height: var(--touch); font-weight: 400 !important; }
+.check input { width: 24px; height: 24px; accent-color: var(--kayal); }
+.privacy { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+.privacy summary { cursor: pointer; font-weight: 700; color: var(--kayal); min-height: 32px; }
+.privacy ul { margin: 10px 0 0; padding-left: 20px; color: var(--muted); }
+.note { margin: 0; padding: 12px 14px; border-radius: 14px; background: #FBF3E2; color: var(--ink); border: 1px solid var(--sun); }
+.primary { min-height: var(--touch); border: 0; border-radius: 999px; background: var(--kayal); color: #fff; font: 700 1.05rem var(--body); cursor: pointer; }
+.primary:disabled { opacity: .6; }
+.account { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; color: var(--muted); font-size: .95rem; }
+.account button { min-height: 44px; }
