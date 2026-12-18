@@ -9,6 +9,7 @@ import ajvFormats from "ajv-formats";
 import { config } from "./config.js";
 import { sharedSchema, spec } from "./spec.js";
 import { authRoutes } from "./auth/routes.js";
+import { planRoutes } from "./plan/routes.js";
 
 export { specPath } from "./spec.js";
 
@@ -54,6 +55,7 @@ export async function buildApp(opts: { databaseUrl?: string; authRateLimit?: num
           .send({ status: db === "up" ? "ok" : "degraded", db, version: config.version });
       });
       await api.register(authRoutes, { pool, rateMax: opts.authRateLimit ?? config.authRateLimit });
+      await api.register(planRoutes, { pool });
     },
     { prefix: "/api/v1" },
   );

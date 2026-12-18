@@ -106,6 +106,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The activity catalogue (activities still waiting for their text are left out) */
+        get: operations["listActivities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activities/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One activity */
+        get: operations["getActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The activities the user chose for their day, in the order they were added */
+        get: operations["getPlan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/plan/activities/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Add an activity to the plan, or change its reminder times */
+        put: operations["putPlanActivity"];
+        post?: never;
+        /** Take an activity out of the plan (logs are kept) */
+        delete: operations["deletePlanActivity"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -152,6 +221,46 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        /** @enum {string} */
+        Section: "self_care" | "sleep" | "somatic" | "journaling" | "emotional";
+        ActivityId: string;
+        /** @description English text, and Malayalam once it is approved (null until then) */
+        Text: {
+            en: string;
+            ml: string | null;
+        };
+        Activity: {
+            id: components["schemas"]["ActivityId"];
+            /** @description Number in the psychologist's document */
+            no: number;
+            section: components["schemas"]["Section"];
+            /** @enum {string} */
+            type: "counter" | "checklist" | "timed_log" | "text_template" | "scale_note" | "media";
+            when: ("morning" | "day" | "evening" | "night")[];
+            title: components["schemas"]["Text"];
+            hint: components["schemas"]["Text"];
+            config?: Record<string, never>;
+            /**
+             * @description placeholder = shown, cannot be chosen yet
+             * @enum {string}
+             */
+            status: "ready" | "placeholder";
+        };
+        /** @description Local time HH:MM on the user's device */
+        ReminderTime: string;
+        PlanItemRequest: {
+            reminders: components["schemas"]["ReminderTime"][];
+        };
+        PlanItem: {
+            activityId: components["schemas"]["ActivityId"];
+            /** @description Sorted */
+            reminders: components["schemas"]["ReminderTime"][];
+            /** Format: date-time */
+            addedAt: string;
+        };
+        Plan: {
+            items: components["schemas"]["PlanItem"][];
+        };
         Health: {
             /** @enum {string} */
             status: "ok" | "degraded";
@@ -172,6 +281,15 @@ export interface components {
         };
         /** @description Not signed in, or wrong email/password */
         Unauthorized: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description No such item */
+        NotFound: {
             headers: {
                 [name: string]: unknown;
             };
@@ -353,6 +471,132 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["User"];
                 };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listActivities: {
+        parameters: {
+            query?: {
+                section?: components["schemas"]["Section"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Activity"][];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+        };
+    };
+    getActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ActivityId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Activity"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    putPlanActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ActivityId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanItemRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanItem"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description This activity cannot be chosen yet (its text is still being written) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deletePlanActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ActivityId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed (also when it was not in the plan) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: components["responses"]["Unauthorized"];
         };

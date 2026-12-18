@@ -16,6 +16,8 @@ export interface Activity {
   title: { en: string; ml: string | null };
   hint: { en: string; ml: string | null };
   config?: Record<string, unknown>;
+  /** placeholder = shown but not yet usable (text pending); hidden = not offered at all. Absent = ready. */
+  status?: "placeholder" | "hidden";
 }
 
 const a = (no: number, id: string, section: Section, type: ActivityType, when: PartOfDay[], en: string, hint: string, config?: Record<string, unknown>): Activity =>
@@ -47,8 +49,14 @@ export const activities: Activity[] = [
   a(14, "affirmation", "journaling", "text_template", ["evening"], "Words for tomorrow", "Write a line to carry you through tomorrow"),
   a(15, "gratitude", "journaling", "text_template", ["evening"], "Thanks", "Appreciate yourself, thank someone who helped today"),
   a(16, "boundaries", "journaling", "text_template", ["day"], "My boundaries", "A statement that protects your space"),
-  a(17, "safety_net", "journaling", "media", ["morning", "day", "evening", "night"], "Safety net", "People and numbers to reach when it gets hard"),
-  a(18, "thermometer", "emotional", "scale_note", ["morning", "day", "evening"], "How warm or heavy do I feel?", "Feelings thermometer", { min: 0, max: 10 }),
-  a(19, "mood_diary", "emotional", "scale_note", ["evening"], "Mood diary", "What happened, how it felt, how I showed it", { fields: ["reason", "experience", "expression"] }),
+  { ...a(17, "safety_net", "journaling", "media", ["morning", "day", "evening", "night"], "Safety net", "People and numbers to reach when it gets hard"), status: "placeholder" },
+  { ...a(18, "thermometer", "emotional", "scale_note", ["morning", "day", "evening"], "How warm or heavy do I feel?", "Feelings thermometer", { min: 0, max: 10 }), status: "hidden" },
+  { ...a(19, "mood_diary", "emotional", "scale_note", ["evening"], "Mood diary", "What happened, how it felt, how I showed it", { fields: ["reason", "experience", "expression"] }), status: "hidden" },
 ];
-export * from "./privacy";
+
+/** Activities offered to users (hidden ones left out). */
+export const catalogue = activities.filter((x) => x.status !== "hidden");
+/** Activities a user can add to their day. */
+export const choosable = (x: Activity) => !x.status;
+
+export * from "./privacy.ts";

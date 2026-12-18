@@ -15,3 +15,11 @@ export async function signUp(page: Page, email = newEmail(), name = "Anu") {
   await expect(page.getByText(`Signed in as ${name}`)).toBeVisible();
   return email;
 }
+
+/** From Today: open the chooser, add these activities (by title), go back to Today. */
+export async function choose(page: Page, ...titles: string[]) {
+  await page.getByRole("button", { name: /choose activities|change my activities/i }).click();
+  for (const t of titles) await page.getByRole("button", { name: `Add ${t}`, exact: true }).click();
+  for (const t of titles) await expect(page.getByRole("button", { name: `Remove ${t}`, exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Done" }).click();
+}

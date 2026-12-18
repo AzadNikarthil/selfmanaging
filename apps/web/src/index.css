@@ -67,3 +67,15 @@ button { font: inherit; color: inherit; }
 .primary:disabled { opacity: .6; }
 .account { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; color: var(--muted); font-size: .95rem; }
 .account button { min-height: 44px; }
+
+/* Choose activities */
+.option { grid-template-columns: 1fr auto; }
+.option[data-on="true"] { border-color: var(--kayal); }
+.chosen { border: 1px solid var(--kayal); background: var(--kayal); color: #fff; border-radius: 999px; padding: 8px 16px; cursor: pointer; font-weight: 700; }
+.remind { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: .95rem; }
+.remind input { min-height: 48px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); font: 400 1rem var(--body); color: var(--ink); }
+.remind .opt { color: var(--muted); }
+.done-bar { position: sticky; bottom: 0; margin: 24px -16px 0; padding: 12px 16px 16px; background: linear-gradient(transparent, var(--mist) 30%); display: grid; }
+.empty { margin-top: 32px; padding: 18px 20px; border: 1px dashed var(--line); border-radius: 18px; color: var(--muted); }
+.empty p { margin: 0; }
+.wide { width: 100%; margin-top: 24px; }

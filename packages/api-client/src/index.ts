@@ -8,3 +8,4 @@ export function createApi(baseUrl: string) {
   return createClient<paths>({ baseUrl });
 }
 export * from "./auth";
+export * from "./plan";

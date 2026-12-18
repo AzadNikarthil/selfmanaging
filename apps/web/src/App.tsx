@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { createApi } from "@swa/api-client";
-import { activities, type Activity } from "@swa/content";
+import { createApi, planApi, type PlanItem, type User } from "@swa/api-client";
+import { catalogue, type Activity } from "@swa/content";
 import { dayTint, partOfDay, type PartOfDay } from "@swa/design";
-import type { User } from "@swa/api-client";
 import { auth } from "./auth";
+import Choose from "./Choose";
 import Welcome from "./Welcome";
 
 const api = createApi("/api/v1");
+const plans = planApi(auth);
 const greeting: Record<PartOfDay, string> = {
   morning: "Good morning", day: "Good afternoon", evening: "Good evening", night: "Still awake?",
 };
@@ -57,25 +58,48 @@ export default function App() {
   }, []);
   if (user === undefined) return null;
   if (!user) return <Welcome />;
-  return <Today user={user} />;
+  return <Signed user={user} />;
 }
 
-function Today({ user }: { user: User }) {
+/** Signed-in shell: loads the plan once and switches between Today and Choose. */
+function Signed({ user }: { user: User }) {
+  const [items, setItems] = useState<PlanItem[] | null | undefined>(undefined); // null = could not load
+  const [choosing, setChoosing] = useState(false);
+  useEffect(() => {
+    plans.load().then(setItems);
+  }, []);
+  if (items === undefined) return null;
+
+  async function save(id: string, reminders: string[]) {
+    const r = await plans.save(id, reminders);
+    if (r) setItems((cur) => [...(cur ?? []).filter((i) => i.activityId !== id), r]
+      .sort((a, b) => a.addedAt.localeCompare(b.addedAt)));
+    return !!r;
+  }
+  async function remove(id: string) {
+    const ok = await plans.remove(id);
+    if (ok) setItems((cur) => (cur ?? []).filter((i) => i.activityId !== id));
+    return ok;
+  }
+  if (choosing) return <Choose items={items ?? []} onSave={save} onRemove={remove} onDone={() => { setChoosing(false); window.scrollTo(0, 0); }} />;
+  return <Today user={user} items={items} onChoose={() => { setChoosing(true); window.scrollTo(0, 0); }} />;
+}
+
+function Today({ user, items, onChoose }: { user: User; items: PlanItem[] | null; onChoose: () => void }) {
   const now = partOfDay();
   const [db, setDb] = useState<"checking" | "up" | "down">("checking");
   useEffect(() => {
     api.GET("/healthz").then(({ data }) => setDb(data?.db === "up" ? "up" : "down")).catch(() => setDb("down"));
   }, []);
 
-  // Phase 0 demo plan: a few activities from the catalogue, grouped by part of day, starting from now.
+  // The user's plan grouped by the activity's first part of day, starting from now.
   const plan = useMemo(() => {
-    const picked = ["water", "sleep_log", "no_harm", "micro_moves", "thermometer", "reflection", "gratitude", "sleep_hygiene"];
+    const picked = (items ?? []).map((i) => catalogue.find((a) => a.id === i.activityId)).filter((a): a is Activity => !!a);
     const start = order.indexOf(now);
-    return [...order.slice(start), ...order.slice(0, start)].map((p) => ({
-      part: p,
-      items: activities.filter((x) => picked.includes(x.id) && x.when[0] === p),
-    })).filter((g) => g.items.length);
-  }, [now]);
+    return [...order.slice(start), ...order.slice(0, start)]
+      .map((p) => ({ part: p, items: picked.filter((x) => x.when[0] === p) }))
+      .filter((g) => g.items.length);
+  }, [now, items]);
 
   const tint = dayTint[now];
   return (
@@ -90,6 +114,13 @@ function Today({ user }: { user: User }) {
           <div className="tiles">{g.items.map((x) => <Tile key={x.id} act={x} part={g.part} />)}</div>
         </section>
       ))}
+      {items === null && <p className="note" role="alert" style={{ marginTop: 24 }}>Your activities could not be loaded just now. They are safe; try again in a moment.</p>}
+      {items?.length === 0 && (
+        <div className="empty">
+          <p>Nothing chosen yet. When you are ready, pick one or two small things.</p>
+        </div>
+      )}
+      <button className={`wide ${items?.length ? "ghost" : "primary"}`} onClick={onChoose}>{items?.length ? "Change my activities" : "Choose activities"}</button>
       <aside className="help">
         <strong>If it gets heavy</strong>
         Tele-MANAS is free and open all day and night: <a href="tel:14416">call 14416</a>.

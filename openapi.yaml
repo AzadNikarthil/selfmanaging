@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Self Managing App API
-  version: 0.1.0
+  version: 0.2.0
 servers:
   - url: /api/v1
 paths:
@@ -101,6 +101,79 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/User" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+  /activities:
+    get:
+      operationId: listActivities
+      summary: The activity catalogue (activities still waiting for their text are left out)
+      parameters:
+        - { name: section, in: query, required: false, schema: { $ref: "#/components/schemas/Section" } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Activity" } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /activities/{id}:
+    get:
+      operationId: getActivity
+      summary: One activity
+      parameters:
+        - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/ActivityId" } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Activity" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /me/plan:
+    get:
+      operationId: getPlan
+      summary: The activities the user chose for their day, in the order they were added
+      security: [{ bearer: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Plan" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /me/plan/activities/{id}:
+    put:
+      operationId: putPlanActivity
+      summary: Add an activity to the plan, or change its reminder times
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/ActivityId" } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PlanItemRequest" }
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlanItem" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: This activity cannot be chosen yet (its text is still being written)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+    delete:
+      operationId: deletePlanActivity
+      summary: Take an activity out of the plan (logs are kept)
+      security: [{ bearer: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { $ref: "#/components/schemas/ActivityId" } }
+      responses:
+        "204": { description: Removed (also when it was not in the plan) }
+        "401": { $ref: "#/components/responses/Unauthorized" }
 components:
   securitySchemes:
     bearer: { type: http, scheme: bearer, bearerFormat: JWT }
@@ -112,6 +185,11 @@ components:
           schema: { $ref: "#/components/schemas/Error" }
     Unauthorized:
       description: Not signed in, or wrong email/password
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: No such item
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
@@ -166,6 +244,47 @@ components:
         email: { type: string, format: email }
         displayName: { type: [string, "null"] }
         createdAt: { type: string, format: date-time }
+    Section: { type: string, enum: [self_care, sleep, somatic, journaling, emotional] }
+    ActivityId: { type: string, pattern: "^[a-z][a-z0-9_]{1,39}$" }
+    Text:
+      type: object
+      description: English text, and Malayalam once it is approved (null until then)
+      required: [en, ml]
+      properties:
+        en: { type: string }
+        ml: { type: [string, "null"] }
+    Activity:
+      type: object
+      required: [id, no, section, type, when, title, hint, status]
+      properties:
+        id: { $ref: "#/components/schemas/ActivityId" }
+        no: { type: integer, description: "Number in the psychologist's document" }
+        section: { $ref: "#/components/schemas/Section" }
+        type: { type: string, enum: [counter, checklist, timed_log, text_template, scale_note, media] }
+        when: { type: array, items: { type: string, enum: [morning, day, evening, night] } }
+        title: { $ref: "#/components/schemas/Text" }
+        hint: { $ref: "#/components/schemas/Text" }
+        config: { type: object }
+        status: { type: string, enum: [ready, placeholder], description: "placeholder = shown, cannot be chosen yet" }
+    ReminderTime: { type: string, pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$", description: "Local time HH:MM on the user's device" }
+    PlanItemRequest:
+      type: object
+      additionalProperties: false
+      required: [reminders]
+      properties:
+        reminders: { type: array, maxItems: 12, uniqueItems: true, items: { $ref: "#/components/schemas/ReminderTime" } }
+    PlanItem:
+      type: object
+      required: [activityId, reminders, addedAt]
+      properties:
+        activityId: { $ref: "#/components/schemas/ActivityId" }
+        reminders: { type: array, items: { $ref: "#/components/schemas/ReminderTime" }, description: "Sorted" }
+        addedAt: { type: string, format: date-time }
+    Plan:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/PlanItem" } }
     Health:
       type: object
       required: [status, db, version]

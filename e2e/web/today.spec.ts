@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { signUp } from "./helpers";
+import { choose, signUp } from "./helpers";
 
 test("Today screen talks to the server and logs water", async ({ page }) => {
   await signUp(page);
+  await choose(page, "Water");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByTestId("server-status")).toHaveAttribute("data-state", "up");
 
