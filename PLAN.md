@@ -88,8 +88,56 @@ professional sees only those logs (audit row written) → patient revokes → ac
 2. **Phase 2:** professional role, care links + consent scopes, audit; activities #20–40 (need full text); export/delete.
 3. **Phase 3:** rewards/avatars, events & workshops, payments; hosting (cloud server + Play Store internal testing).
 
-## 7. Open items
-- Detailed text for #18–40 and the Safety net (#17) content; which helplines (e.g. Tele-MANAS 14416).
-- Malayalam translations — who writes and approves them?
-- Where to host the server later (cloud provider / budget); data must stay in India? (DPDP Act)
-- Professional sign-up: who verifies a professional?
+## 7. Progress (updated 18 Dec 2026)
+- [x] Phase 0: skeleton, `/healthz` end to end, `pnpm test` + `pnpm e2e` green (6132f88).
+- [x] MVP auth: register/login/refresh/logout/`/me` on server, web and Android (9a98100, 453ea3b, 0146e33).
+- [x] Privacy notice v1.0 approved by Azad, 17 Dec 2026 (3301523).
+- [ ] MVP: catalogue + plan (choose activities, reminder times): **next**
+- [ ] MVP: reminders · logs + offline sync · summary · EN/ML switch · safety screen
+- [ ] Phase 2 · [ ] Phase 3
+
+## 8. Blockers and open items (need people, not code)
+| Needed | Blocks | Who |
+|---|---|---|
+| Text for #17 Safety net and #18–19 | MVP catalogue (placeholder / hidden until then) | psychologist |
+| Malayalam translations and an approver | ML UI (EN fallback meanwhile) | Azad / translator |
+| Text for #20–40 | Phase 2 activities | psychologist |
+| How a professional is verified | Phase 2 professional sign-up | Azad + psychologist |
+| Hosting provider/budget; must data stay in India? (DPDP Act) | going live (Phase 3) | Azad |
+| Lawyer check of privacy notice / DPDP compliance | public launch | lawyer |
+| Extra helplines beyond Tele-MANAS 14416 | safety screen content | Azad / psychologist |
+
+## 9. Lessons learned
+**Machine (15 GB RAM, 2 GB swap)**
+- 15 Dec 2026: an Android build + emulator + Chrome + agent sessions ran out of memory; the kernel killed Chrome and the
+  GNOME session crashed. Cause: React Native C++ compiled for 4 ABIs in parallel on 12 cores (~1.5 GB per compiler).
+- Fix: `scripts/env.sh` builds x86_64 only with 4 workers; build first, then start the emulator (`-memory 2048`);
+  run `./gradlew --stop` afterwards (the idle Gradle daemon holds ~4 GB). Measured peaks after the fix: build 8.9 GB,
+  full E2E 9.9 GB. Swap still fills up, so a bigger swap file is recommended (needs sudo).
+- Scripts that start servers must stop them: `scripts/e2e.sh` starts the API server and Metro with `setsid` and kills
+  the whole process group on exit (killing only `pnpm` left node children running).
+- Never `pkill -f <pattern>` from a shell whose own command line contains the pattern: it kills itself (exit 144).
+  Stop processes by PID or by port.
+
+**Server**
+- Fastify's ajv silently *drops* unknown fields by default; set `removeAdditional: false` to reject them as the spec says.
+- ajv strict mode rejects a shared schema with a `components` key; share spec schemas as `$defs` instead.
+- `ajv-formats` is CommonJS: under NodeNext the plugin is on `.default`. Without it `format: email` is not checked.
+- Contract tests must follow `$ref`s to `components/responses`, not only to schemas.
+- Tests use a fresh `swa_test` database per run (global setup), never the dev database.
+
+**Clients**
+- openapi-fetch middleware: return `undefined` from `onResponse` when not changing the response. Returning the same
+  object works on web but fails the `instanceof Response` check on React Native (the app wrongly showed "Offline").
+- Bugs can be platform-only: always run the Android flows after changing shared packages, not just web.
+- Give inputs their own `<label for>`: a label that wraps the input *and* a button changes the input's accessible
+  name ("Password Show"), which breaks screen readers and Playwright's `getByLabel`.
+- Expo APIs change every SDK: read the versioned docs (`docs.expo.dev/versions/v58.0.0/...`) before using one.
+  `expo lint` installs and configures ESLint on first run.
+- Maestro `extendedWaitUntil visible` only sees what is on screen; use `scrollUntilVisible` for anything that may be
+  below the fold as the screen grows.
+
+**Working**
+- One phase per session; commit and push after each tested step; keep CLAUDE.md and this file current so a new
+  session can resume.
+- Never use `git checkout <file>` to undo a small debug edit: it discards all uncommitted work in that file.
