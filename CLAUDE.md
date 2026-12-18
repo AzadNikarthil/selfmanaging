@@ -57,7 +57,7 @@ after building run `cd apps/android/android && ./gradlew --stop` (the idle Gradl
 
 ## MVP defaults (16 Dec 2026, until Azad says otherwise)
 
-Status: Phase 0 done. MVP auth: server ✔, web ✔, Android ✔ (session in expo-secure-store; Maestro auth + today flows). Next MVP item: activity catalogue + plan.
+Status (details + lessons learned in PLAN.md §7–9, read them first): Phase 0 done. MVP auth: server ✔, web ✔, Android ✔ (session in expo-secure-store; Maestro auth + today flows). Next MVP item: activity catalogue + plan.
 Privacy notice `packages/content/src/privacy.ts` v1.0 approved by Azad (17 Dec 2026); lawyer check (DPDP Act) before public launch; bump version on any wording change. Web keeps the session in localStorage: move the refresh token to an httpOnly cookie before public launch.
 Email + password auth (JWT 15 min + rotating refresh, mailpit for dev mail); 18+ only, short privacy notice drafted for Azad to approve;
 helplines = Tele-MANAS 14416 only; #17 Safety net = placeholder screen; #18–19 hidden until text arrives;
