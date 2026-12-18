@@ -20,5 +20,5 @@ appId: app.selfmanaging
 - scrollUntilVisible: { element: { id: "auth-submit" } }
 - tapOn: { id: "auth-submit" }
 - extendedWaitUntil:
-    visible: "Water"
+    visible: { id: "open-choose" }
     timeout: 15000

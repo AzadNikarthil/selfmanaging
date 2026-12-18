@@ -7,7 +7,7 @@ name: Sign up, stay signed in after restart, sign out, sign back in
 - stopApp
 - launchApp
 - extendedWaitUntil:
-    visible: "Water"
+    visible: { id: "open-choose" }
     timeout: 30000
 - scrollUntilVisible: { element: { id: "sign-out" } }
 - tapOn: { id: "sign-out" }
@@ -28,6 +28,6 @@ name: Sign up, stay signed in after restart, sign out, sign back in
 - hideKeyboard
 - tapOn: { id: "auth-submit" }
 - extendedWaitUntil:
-    visible: "Water"
+    visible: { id: "open-choose" }
     timeout: 15000
 - scrollUntilVisible: { element: "Signed in as Anu" }

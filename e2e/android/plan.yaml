@@ -1,0 +1,46 @@
+appId: app.selfmanaging
+name: Choose activities with a reminder; the plan comes back after a restart
+---
+- runFlow: subflows/signup.yaml
+- assertVisible: "Nothing chosen yet. When you are ready, pick one or two small things."
+- tapOn: { id: "open-choose" }
+- assertVisible: "Your day, your choice"
+- tapOn: { id: "choose-water" }
+- extendedWaitUntil:
+    visible: { id: "time-water-09:00" }
+    timeout: 10000
+- tapOn: { id: "time-water-09:00" }
+- assertVisible:
+    id: "time-water-09:00"
+    selected: true
+# not yet usable: shown as Coming soon, no Add button; hidden ones not listed
+- scrollUntilVisible: { element: { id: "option-safety_net" } }
+- assertVisible: "Coming soon"
+- assertNotVisible: { id: "choose-safety_net" }
+- scrollUntilVisible: { element: { id: "choose-reflection" } }
+- tapOn: { id: "choose-reflection" }
+- extendedWaitUntil:
+    visible: { id: "remove-reflection" }
+    timeout: 10000
+- scrollUntilVisible: { element: { id: "choose-boundaries" } }
+- assertNotVisible: { id: "option-thermometer" }
+- tapOn: { id: "choose-done" }
+- assertVisible: { id: "tile-water" }
+- scrollUntilVisible: { element: "How was today?" }
+# saved on the server: still there after a restart
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: { id: "open-choose" }
+    timeout: 30000
+- assertVisible: { id: "tile-water" }
+- tapOn: { id: "open-choose" }
+- assertVisible:
+    id: "time-water-09:00"
+    selected: true
+- tapOn: { id: "remove-water" }
+- extendedWaitUntil:
+    visible: { id: "choose-water" }
+    timeout: 10000
+- tapOn: { id: "choose-done" }
+- assertNotVisible: { id: "tile-water" }

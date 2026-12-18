@@ -92,8 +92,13 @@ professional sees only those logs (audit row written) → patient revokes → ac
 - [x] Phase 0: skeleton, `/healthz` end to end, `pnpm test` + `pnpm e2e` green (6132f88).
 - [x] MVP auth: register/login/refresh/logout/`/me` on server, web and Android (9a98100, 453ea3b, 0146e33).
 - [x] Privacy notice v1.0 approved by Azad, 17 Dec 2026 (3301523).
-- [ ] MVP: catalogue + plan (choose activities, reminder times): **next**
-- [ ] MVP: reminders · logs + offline sync · summary · EN/ML switch · safety screen
+- [x] MVP catalogue + plan, 18 Dec 2026: `GET /activities(/{id})` served from `packages/content` (no DB table;
+  `status` hidden = #18–19 left out, placeholder = #17 shown as "Coming soon", cannot be added); `GET /me/plan`,
+  `PUT/DELETE /me/plan/activities/{id}` with reminder times (local `HH:MM`, sorted, max 12). Web + Android "Your day,
+  your choice" screen, saved per tap; Today shows the user's plan, empty plan → calm invitation (never forced).
+  Android uses preset time chips (no native picker, so no rebuild); web uses `<input type="time">`.
+- [ ] MVP: reminders (local notifications from plan times; needs expo-notifications → native rebuild): **next**
+- [ ] MVP: logs + offline sync · summary · EN/ML switch · safety screen
 - [ ] Phase 2 · [ ] Phase 3
 
 ## 8. Blockers and open items (need people, not code)
@@ -136,6 +141,15 @@ professional sees only those logs (audit row written) → patient revokes → ac
   `expo lint` installs and configures ESLint on first run.
 - Maestro `extendedWaitUntil visible` only sees what is on screen; use `scrollUntilVisible` for anything that may be
   below the fold as the screen grows.
+
+- `@swa/content` re-exports with an explicit `.ts` extension, so every consumer needs `allowImportingTsExtensions`
+  (server, web, Android tsconfigs). The server's NodeNext typecheck refuses extensionless relative imports.
+- Spec schemas that `$ref` each other must be rewritten to `#/$defs/...` inside the shared schema, or ajv cannot
+  resolve them ("can't resolve reference ... from id spec").
+- Fastify warns (FSTWRN001) when a route schema has `params: undefined`; leave the key out instead.
+- `setsid cmd &` typed in an interactive/agent shell forks, so `$!` is not the group leader and `kill -- -$!` misses.
+  Inside a script (`scripts/e2e.sh`) it works; elsewhere stop by port → PID → `ps -o pgid=`.
+- Maestro `takeScreenshot` only writes inside its own output folder; use `adb exec-out screencap -p > x.png`.
 
 **Working**
 - One phase per session; commit and push after each tested step; keep CLAUDE.md and this file current so a new

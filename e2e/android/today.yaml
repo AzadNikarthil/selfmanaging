@@ -2,6 +2,9 @@ appId: app.selfmanaging
 name: Today screen talks to the server and logs water
 ---
 - runFlow: subflows/signup.yaml
+- runFlow:
+    file: subflows/choose.yaml
+    env: { ACTIVITY: water }
 - tapOn:
     id: "add-water"
 - tapOn:

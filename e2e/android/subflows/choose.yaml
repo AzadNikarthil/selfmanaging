@@ -1,0 +1,10 @@
+appId: app.selfmanaging
+name: From Today, add one activity (env ACTIVITY = its id) and return to Today
+---
+- tapOn: { id: "open-choose" }
+- scrollUntilVisible: { element: { id: "choose-${ACTIVITY}" } }
+- tapOn: { id: "choose-${ACTIVITY}" }
+- extendedWaitUntil:
+    visible: { id: "remove-${ACTIVITY}" }
+    timeout: 10000
+- tapOn: { id: "choose-done" }

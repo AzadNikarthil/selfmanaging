@@ -4,14 +4,16 @@ import { StatusBar } from "expo-status-bar";
 import { useFonts } from "expo-font";
 import { BalooChettan2_500Medium, BalooChettan2_700Bold } from "@expo-google-fonts/baloo-chettan-2";
 import { AtkinsonHyperlegible_400Regular, AtkinsonHyperlegible_700Bold } from "@expo-google-fonts/atkinson-hyperlegible";
-import type { User } from "@swa/api-client";
-import { activities, type Activity } from "@swa/content";
+import { planApi, type PlanItem, type User } from "@swa/api-client";
+import { catalogue, type Activity } from "@swa/content";
 import { color, dayTint, partOfDay, radius, touch, type PartOfDay } from "@swa/design";
 
 import { auth } from "./auth";
+import Choose from "./Choose";
 import Welcome from "./Welcome";
 
 const api = auth.api;
+const plans = planApi(auth);
 
 const greeting: Record<PartOfDay, string> = { morning: "Good morning", day: "Good afternoon", evening: "Good evening", night: "Still awake?" };
 const partName: Record<PartOfDay, string> = { morning: "This morning", day: "Through the day", evening: "This evening", night: "Before sleep" };
@@ -64,23 +66,46 @@ export default function App() {
   }, []);
   if (!fontsLoaded || user === undefined) return <View style={{ flex: 1, backgroundColor: color.mist }} />;
   if (!user) return <><StatusBar style="light" /><Welcome /></>;
-  return <Today user={user} />;
+  return <Signed user={user} />;
 }
 
-function Today({ user }: { user: User }) {
+/** Signed-in shell: loads the plan once and switches between Today and Choose. */
+function Signed({ user }: { user: User }) {
+  const [items, setItems] = useState<PlanItem[] | null | undefined>(undefined); // null = could not load
+  const [choosing, setChoosing] = useState(false);
+  useEffect(() => { plans.load().then(setItems); }, []);
+  if (items === undefined) return <View style={{ flex: 1, backgroundColor: color.mist }} />;
+
+  async function save(id: string, reminders: string[]) {
+    const r = await plans.save(id, reminders);
+    if (r) setItems((cur) => [...(cur ?? []).filter((i) => i.activityId !== id), r]
+      .sort((a, b) => a.addedAt.localeCompare(b.addedAt)));
+    return !!r;
+  }
+  async function remove(id: string) {
+    const ok = await plans.remove(id);
+    if (ok) setItems((cur) => (cur ?? []).filter((i) => i.activityId !== id));
+    return ok;
+  }
+  if (choosing) return <Choose items={items ?? []} onSave={save} onRemove={remove} onDone={() => setChoosing(false)} />;
+  return <Today user={user} items={items} onChoose={() => setChoosing(true)} />;
+}
+
+function Today({ user, items, onChoose }: { user: User; items: PlanItem[] | null; onChoose: () => void }) {
   const now = partOfDay();
   const [db, setDb] = useState<"checking" | "up" | "down">("checking");
   useEffect(() => {
     api.GET("/healthz").then(({ data }) => setDb(data?.db === "up" ? "up" : "down")).catch(() => setDb("down"));
   }, []);
 
+  // The user's plan grouped by the activity's first part of day, starting from now.
   const plan = useMemo(() => {
-    const picked = ["water", "sleep_log", "no_harm", "micro_moves", "thermometer", "reflection", "gratitude", "sleep_hygiene"];
+    const picked = (items ?? []).map((i) => catalogue.find((a) => a.id === i.activityId)).filter((a): a is Activity => !!a);
     const start = order.indexOf(now);
     return [...order.slice(start), ...order.slice(0, start)]
-      .map((p) => ({ part: p, items: activities.filter((x) => picked.includes(x.id) && x.when[0] === p) }))
+      .map((p) => ({ part: p, items: picked.filter((x) => x.when[0] === p) }))
       .filter((g) => g.items.length);
-  }, [now]);
+  }, [now, items]);
 
   const tint = dayTint[now];
   return (
@@ -97,6 +122,15 @@ function Today({ user }: { user: User }) {
             <View style={{ gap: 10 }}>{g.items.map((x) => <Tile key={x.id} act={x} part={g.part} />)}</View>
           </View>
         ))}
+        {items === null && (
+          <Text style={[s.note, { marginTop: 24 }]} accessibilityRole="alert">Your activities could not be loaded just now. They are safe; try again in a moment.</Text>
+        )}
+        {items?.length === 0 && (
+          <View style={s.empty}><Text style={s.hint}>Nothing chosen yet. When you are ready, pick one or two small things.</Text></View>
+        )}
+        <Pressable style={items?.length ? [s.open, s.wide] : [s.primary, s.wide]} onPress={onChoose} accessibilityRole="button" testID="open-choose">
+          <Text style={items?.length ? s.openText : s.primaryText}>{items?.length ? "Change my activities" : "Choose activities"}</Text>
+        </Pressable>
         <View style={s.help}>
           <Text style={s.helpTitle}>If it gets heavy</Text>
           <Text style={s.p}>
@@ -149,5 +183,10 @@ const s = StyleSheet.create({
   status: { marginTop: 24, flexDirection: "row", alignItems: "center", gap: 8 },
   statusDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: color.muted },
   account: { marginTop: 16, flexDirection: "row", alignItems: "center", gap: 12 },
+  note: { padding: 12, borderRadius: 14, backgroundColor: "#FBF3E2", borderWidth: 1, borderColor: color.sun, fontFamily: "AtkinsonHyperlegible_400Regular", fontSize: 16, color: color.ink },
+  empty: { marginTop: 32, padding: 18, borderRadius: radius.tile, borderWidth: 1, borderStyle: "dashed", borderColor: color.line },
+  wide: { marginTop: 24, minHeight: touch, alignItems: "center", justifyContent: "center" },
+  primary: { borderRadius: radius.pill, backgroundColor: color.kayal },
+  primaryText: { fontFamily: "AtkinsonHyperlegible_700Bold", fontSize: 18, color: "#fff" },
   statusText: { fontFamily: "AtkinsonHyperlegible_400Regular", fontSize: 14, color: color.muted },
 });
