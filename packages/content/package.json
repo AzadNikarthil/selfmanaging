@@ -1,1 +1,18 @@
-{"name":"@swa/content","private":true,"type":"module","main":"src/index.ts","types":"src/index.ts","dependencies":{"@swa/design":"workspace:*"}}
+{
+  "name": "@swa/content",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "dependencies": {
+    "@swa/design": "workspace:*"
+  },
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "5.1.2",
+    "vitest": "^5.1.2",
+    "yaml": "^2.9.1"
+  }
+}

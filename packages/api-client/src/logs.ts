@@ -44,6 +44,7 @@ export function createLogSync(auth: Auth, storage: LogStorage) {
   let state: State | null = null;
   let status: SyncStatus = { pending: 0, online: null, syncing: false };
   let running: Promise<void> | null = null;
+  let again = false;
   const listeners = new Set<() => void>();
 
   const emit = () => {
@@ -106,7 +107,18 @@ export function createLogSync(auth: Auth, storage: LogStorage) {
     },
     /** Send what is waiting and refresh. Safe to call often; runs one at a time. */
     sync(): Promise<void> {
-      running ??= syncOnce().finally(() => { running = null; });
+      // A call while a sync runs asks for one more round (e.g. "back online" during a failing attempt).
+      // Keep going while it makes progress: a queue longer than one batch.
+      if (running) { again = true; return running; }
+      running = (async () => {
+        for (let round = 0; round < 20; round++) {
+          again = false;
+          const before = status.pending;
+          await syncOnce();
+          const progress = status.online === true && status.pending > 0 && status.pending < before;
+          if (!again && !progress) break;
+        }
+      })().finally(() => { running = null; });
       return running;
     },
     /** Entries for one local day (default today), oldest first. */

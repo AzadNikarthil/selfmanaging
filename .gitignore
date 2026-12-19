@@ -8,3 +8,4 @@ android/build/
 apps/android/android/
 test-results/
 playwright-report/
+coverage/

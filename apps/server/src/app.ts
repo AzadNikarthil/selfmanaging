@@ -26,6 +26,13 @@ export async function buildApp(opts: { databaseUrl?: string; authRateLimit?: num
   const pool = new pg.Pool({ connectionString: opts.databaseUrl ?? config.databaseUrl, max: 10 });
   app.addHook("onClose", () => pool.end());
 
+  // every API route, for the contract test that compares them with openapi.yaml
+  const routes: { method: string; url: string }[] = [];
+  app.addHook("onRoute", (r) => {
+    for (const m of [r.method].flat()) if (m !== "HEAD" && r.url.startsWith("/api/v1/")) routes.push({ method: m, url: r.url });
+  });
+  app.decorate("apiRoutes", routes);
+
   app.addSchema(sharedSchema);
   // Every error leaves as { error, message } (the spec's Error schema); never leak internals.
   app.setErrorHandler((e: { statusCode?: number; validation?: unknown; message: string }, req, reply) => {
@@ -35,6 +42,8 @@ export async function buildApp(opts: { databaseUrl?: string; authRateLimit?: num
     if (status >= 500) req.log.error(e);
     return reply.code(status).send({ error: status >= 500 ? "server_error" : "bad_request", message: status >= 500 ? "Something went wrong." : e.message });
   });
+
+  app.setNotFoundHandler((_req, reply) => reply.code(404).send({ error: "not_found", message: "There is nothing here." }));
 
   await app.register(cors, { origin: config.corsOrigins });
   await app.register(rateLimit, { global: false });
@@ -63,4 +72,8 @@ export async function buildApp(opts: { databaseUrl?: string; authRateLimit?: num
   );
 
   return app;
+}
+
+declare module "fastify" {
+  interface FastifyInstance { apiRoutes: { method: string; url: string }[] }
 }
