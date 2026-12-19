@@ -1,9 +1,10 @@
-import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import type { PlanItem } from "@swa/api-client";
 import { catalogue, choosable, sections, type Activity, type Section } from "@swa/content";
 import { color, radius, touch } from "@swa/design";
+import Help from "./Help";
 
 type Props = {
   items: PlanItem[];
@@ -20,6 +21,11 @@ const presets = ["07:00", "09:00", "13:00", "18:00", "21:00"];
 export default function Choose({ items, remindersOff, onSave, onRemove, onDone }: Props) {
   const [msg, setMsg] = useState<string | null>(null);
   const chosen = new Map(items.map((i) => [i.activityId, i]));
+  // Android Back returns to Today (there is no navigation stack; without this Back would close the app)
+  useEffect(() => {
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => { onDone(); return true; });
+    return () => sub.remove();
+  }, [onDone]);
   const run = async (p: Promise<boolean>) => setMsg((await p) ? null : "That did not save. Check your connection and try again.");
 
   return (
@@ -53,6 +59,7 @@ export default function Choose({ items, remindersOff, onSave, onRemove, onDone }
               </View>
             );
           })}
+          <Help />
         </View>
       </ScrollView>
       <View style={c.footer}>

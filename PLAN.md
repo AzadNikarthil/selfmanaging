@@ -110,6 +110,12 @@ professional sees only those logs (audit row written) → patient revokes → ac
   module already in the APK, no rebuild); syncs on change, on reconnect/app resume, every 20 s while entries wait.
   Plan is cached per account too, so Today works offline. Counters now log (+ and −); other activity types
   ("Open" buttons) still need their screens. No PATCH yet (not needed by counters).
+- [x] Testing raised to the standard in CLAUDE.md, 19 Dec 2026: from 47 API + 8 web + 5 Android to
+  133 API/contract + 74 unit + 36 web ×2 screen sizes (72) + 9 Android flows; coverage gates (server 99 % lines,
+  api-client 96 %). Bugs it found and fixed: sync left entries waiting up to 20 s (added mid-sync or after a
+  reconnect during a failing attempt); helpline missing on Choose (web + Android) and too small to tap; dots had a
+  label but no role; "Added" button's spoken name lacked its visible text; Android Back on Choose closed the app;
+  404 body was not in the `{error, message}` shape.
 - [ ] MVP: activity screens for checklist / text / sleep log: **next** · summary · EN/ML switch · safety screen
 - [ ] Phase 2 · [ ] Phase 3
 
@@ -173,6 +179,10 @@ professional sees only those logs (audit row written) → patient revokes → ac
 - A debug Android build cannot start in airplane mode (its JS comes from Metro on the laptop). Offline tests: go
   offline, act, `stopApp`, reconnect, relaunch. Always restore the network in `onFlowComplete`, or every later flow
   fails at launch.
+
+- Maestro `runScript` can call the API (`http.post`) to play "another device"; it reaches the laptop at localhost.
+- `scrollUntilVisible` down a screen leaves its heading off screen; scroll back `direction: UP` before a step
+  that waits for the heading.
 
 **Working**
 - One phase per session; commit and push after each tested step; keep CLAUDE.md and this file current so a new

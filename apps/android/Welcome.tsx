@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { privacyNotice, privacyVersion } from "@swa/content";
 import { color, radius, touch } from "@swa/design";
+import Help from "./Help";
 import { auth } from "./auth";
 
 type Mode = "register" | "login";
@@ -104,13 +105,7 @@ export default function Welcome() {
             <Text style={w.primaryText}>{busy ? "One moment…" : mode === "register" ? "Create my account" : "Sign in"}</Text>
           </Pressable>
 
-          <View style={w.help}>
-            <Text style={w.helpTitle}>If it gets heavy</Text>
-            <Text style={w.p}>
-              Tele-MANAS is free and open all day and night:{" "}
-              <Text style={w.link} onPress={() => Linking.openURL("tel:14416")}>call 14416</Text>.
-            </Text>
-          </View>
+          <Help />
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

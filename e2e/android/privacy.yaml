@@ -1,0 +1,33 @@
+appId: app.selfmanaging
+name: On a shared phone, the next person sees nothing of the previous person
+---
+- runFlow: subflows/signup.yaml
+- evalScript: ${output.anu = output.email}
+- runFlow:
+    file: subflows/choose.yaml
+    env: { ACTIVITY: water }
+- tapOn: { id: "add-water" }
+- tapOn: { id: "add-water" }
+- assertVisible: { id: "count-water", label: "2 of 8" }
+- scrollUntilVisible: { element: "Saved to your account", timeout: 30000 }
+- scrollUntilVisible: { element: { id: "sign-out" } }
+- tapOn: { id: "sign-out" }
+# Biju signs up on the same phone (no reinstall, no cleared data)
+- runFlow:
+    file: subflows/register.yaml
+    env: { NAME: Biju }
+- assertVisible: "Nothing chosen yet. When you are ready, pick one or two small things."
+- assertNotVisible: { id: "tile-water" }
+- scrollUntilVisible: { element: "Signed in as Biju" }
+- tapOn: { id: "sign-out" }
+# Anu's entries are safe on the server and come back
+- tapOn: { id: "tab-login" }
+- tapOn: { id: "input-email" }
+- inputText: ${output.anu}
+- tapOn: { id: "input-password" }
+- inputText: "calm-water-42"
+- hideKeyboard
+- tapOn: { id: "auth-submit" }
+- extendedWaitUntil:
+    visible: { id: "count-water", label: "2 of 8" }
+    timeout: 30000

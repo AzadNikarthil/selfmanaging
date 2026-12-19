@@ -49,6 +49,20 @@ UI: calm "Kerala backwater" design (see packages/design): mist background, kayal
 sun only for small celebrations; Baloo Chettan 2 headings, Atkinson Hyperlegible + Noto Sans Malayalam body; 56px touch targets;
 no red, no guilt language, helpline always reachable.
 
+## Testing standard (Azad, 19 Dec 2026: "very low numbers" — this is the bar now)
+
+Every feature lands with **all** of these, in the same change; a phase is not done until `pnpm e2e` is green:
+1. **Unit** (Vitest) for shared logic in `packages/*`: happy path, offline/error paths, account isolation, edge cases.
+2. **API** (Vitest + real Postgres) for every endpoint: auth required, ownership/privacy between users, validation 400s, idempotency, contract (`expectMatchesSpec`).
+   `test/spec-coverage.test.ts` fails if a route is missing from openapi.yaml (or vice versa) and fuzzes every body (never a 500).
+3. **Web E2E** (Playwright, runs on **phone and desktop** screen sizes): the user flow, plus its offline/failure path, plus privacy where data is shown.
+   `quality.spec.ts` checks every screen: axe WCAG 2.1 AA, helpline reachable, no red/guilt words, 320 px reflow, 44 px targets; add new screens to its list.
+4. **Android E2E** (Maestro on the emulator): the same flow, plus anything mobile-only (Back button, permissions, airplane mode, restart).
+- **Add tests, don't just rewrite**: when a test is replaced by a stronger one, keep or add the old scenario too.
+- **Coverage gates** in `pnpm test` (server ≥95 % lines, api-client ≥95 %): raise them as tests grow, never lower them.
+- New web tests run with `--repeat-each=3` once before commit to catch flakiness.
+- Not yet covered (needs hardware): real phone, reminders actually ringing, other Android versions/brands.
+
 ## Machine limits
 
 Laptop has 15 GB RAM + 2 GB swap. A full Android build plus the emulator, Chrome and other sessions OOM-crashed the desktop (15 Dec 2026).

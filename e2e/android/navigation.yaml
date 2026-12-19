@@ -1,0 +1,21 @@
+appId: app.selfmanaging
+name: Android Back returns from Choose to Today; the helpline is on every screen
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil: { visible: "A small space for you", timeout: 30000 }
+- scrollUntilVisible: { element: { id: "call-helpline" } }
+- scrollUntilVisible: { element: "A small space for you", direction: UP }
+- runFlow:
+    file: subflows/register.yaml
+    env: { NAME: Anu }
+- scrollUntilVisible: { element: { id: "call-helpline" } }
+- scrollUntilVisible: { element: { id: "open-choose" }, direction: UP }
+- tapOn: { id: "open-choose" }
+- assertVisible: "Your day, your choice"
+- scrollUntilVisible: { element: { id: "call-helpline" }, timeout: 30000 }
+- back
+- extendedWaitUntil:
+    visible: { id: "open-choose" }
+    timeout: 10000
+- assertNotVisible: "Your day, your choice"

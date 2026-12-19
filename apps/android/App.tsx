@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useReducer, useState } from "react";
-import { AppState, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { useFonts } from "expo-font";
 import { BalooChettan2_500Medium, BalooChettan2_700Bold } from "@expo-google-fonts/baloo-chettan-2";
@@ -8,6 +8,7 @@ import { describeSync, localDay, planApi, type PlanItem, type User } from "@swa/
 import { catalogue, type Activity } from "@swa/content";
 import { color, dayTint, partOfDay, radius, touch, type PartOfDay } from "@swa/design";
 
+import Help from "./Help";
 import { auth, logs, planCache } from "./auth";
 import Choose from "./Choose";
 import { askPermission, clearReminders, permission, syncReminders, type Permission } from "./reminders";
@@ -178,13 +179,7 @@ function Today({ user, items, scheduled, remindersOff, onChoose }: {
             {scheduled === 1 ? "1 gentle reminder" : `${scheduled} gentle reminders`} set on this phone
           </Text>
         )}
-        <View style={s.help}>
-          <Text style={s.helpTitle}>If it gets heavy</Text>
-          <Text style={s.p}>
-            Tele-MANAS is free and open all day and night:{" "}
-            <Text style={s.link} onPress={() => Linking.openURL("tel:14416")}>call 14416</Text>.
-          </Text>
-        </View>
+        <Help />
         <View style={s.status} testID="server-status" accessibilityLabel={`server ${sync.state}`}>
           <View style={[s.statusDot, sync.state === "up" && { backgroundColor: color.leaf }, sync.state === "down" && { backgroundColor: color.sun }]} />
           <Text style={s.statusText}>

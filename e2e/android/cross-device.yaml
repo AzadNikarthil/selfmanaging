@@ -1,0 +1,18 @@
+appId: app.selfmanaging
+name: An entry made on another device (the web) appears on the phone
+---
+- runFlow: subflows/signup.yaml
+- runFlow:
+    file: subflows/choose.yaml
+    env: { ACTIVITY: water }
+- tapOn: { id: "add-water" }
+- scrollUntilVisible: { element: "Saved to your account", timeout: 30000 }
+# "another device": sign in over the API and log one glass, as the web app would
+- runScript:
+    file: scripts/log-water-elsewhere.js
+    env: { EMAIL: "${output.email}" }
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: { id: "count-water", label: "2 of 8" }
+    timeout: 30000
