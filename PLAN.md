@@ -97,8 +97,12 @@ professional sees only those logs (audit row written) → patient revokes → ac
   `PUT/DELETE /me/plan/activities/{id}` with reminder times (local `HH:MM`, sorted, max 12). Web + Android "Your day,
   your choice" screen, saved per tap; Today shows the user's plan, empty plan → calm invitation (never forced).
   Android uses preset time chips (no native picker, so no rebuild); web uses `<input type="time">`.
-- [ ] MVP: reminders (local notifications from plan times; needs expo-notifications → native rebuild): **next**
-- [ ] MVP: logs + offline sync · summary · EN/ML switch · safety screen
+- [x] MVP reminders, 19 Dec 2026 (Android only): `apps/android/reminders.ts` — expo-notifications DAILY triggers,
+  re-synced from the plan on every load/change (cancel all → schedule all), channel "Gentle reminders", permission
+  asked only when a time is picked, cleared on sign-out. Best-effort timing (no exact-alarm permission, may be a few
+  minutes late). Denied → times still saved, calm note. Web shows "Reminders ring on the Android app" (web push later).
+  Not yet seen: a reminder actually ringing on a device (tests check the scheduled count only).
+- [ ] MVP: logs + offline sync: **next** · summary · EN/ML switch · safety screen
 - [ ] Phase 2 · [ ] Phase 3
 
 ## 8. Blockers and open items (need people, not code)
@@ -150,6 +154,10 @@ professional sees only those logs (audit row written) → patient revokes → ac
 - `setsid cmd &` typed in an interactive/agent shell forks, so `$!` is not the group leader and `kill -- -$!` misses.
   Inside a script (`scripts/e2e.sh`) it works; elsewhere stop by port → PID → `ps -o pgid=`.
 - Maestro `takeScreenshot` only writes inside its own output folder; use `adb exec-out screencap -p > x.png`.
+
+- 19 Dec 2026: native build with Chrome closed: 11 GB free beforehand, build passed with 4 workers. With Chrome open
+  only ~6 GB was free; close Chrome first (Azad allows Claude to close it with SIGTERM so tabs restore).
+- Maestro `launchApp` grants all permissions by default; use `permissions: { notifications: deny }` to test denial.
 
 **Working**
 - One phase per session; commit and push after each tested step; keep CLAUDE.md and this file current so a new

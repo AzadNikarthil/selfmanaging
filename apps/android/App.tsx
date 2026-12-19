@@ -10,6 +10,7 @@ import { color, dayTint, partOfDay, radius, touch, type PartOfDay } from "@swa/d
 
 import { auth } from "./auth";
 import Choose from "./Choose";
+import { askPermission, clearReminders, permission, syncReminders, type Permission } from "./reminders";
 import Welcome from "./Welcome";
 
 const api = auth.api;
@@ -57,7 +58,8 @@ export default function App() {
   const [fontsLoaded] = useFonts({ BalooChettan2_500Medium, BalooChettan2_700Bold, AtkinsonHyperlegible_400Regular, AtkinsonHyperlegible_700Bold });
   const [user, setUser] = useState<User | null | undefined>(undefined); // undefined = still loading
   useEffect(() => {
-    const off = auth.onChange(setUser);
+    // signed out (by the user or a dead session): nothing from this account should ring on the phone
+    const off = auth.onChange((u) => { setUser(u); if (!u) clearReminders().catch(() => {}); });
     auth.init().then(async (u) => {
       setUser(u);
       if (u) await auth.api.GET("/me").catch(() => {}); // refreshes, or signs out if the saved session is dead
@@ -73,10 +75,17 @@ export default function App() {
 function Signed({ user }: { user: User }) {
   const [items, setItems] = useState<PlanItem[] | null | undefined>(undefined); // null = could not load
   const [choosing, setChoosing] = useState(false);
-  useEffect(() => { plans.load().then(setItems); }, []);
+  const [perm, setPerm] = useState<Permission | null>(null);
+  const [scheduled, setScheduled] = useState<number | null>(null);
+  useEffect(() => { plans.load().then(setItems); permission().then(setPerm).catch(() => setPerm("denied")); }, []);
+  // keep the phone's alarms in step with the plan (also after a change made on the web)
+  useEffect(() => {
+    if (items) syncReminders(items).then(setScheduled).catch(() => setScheduled(0));
+  }, [items, perm]);
   if (items === undefined) return <View style={{ flex: 1, backgroundColor: color.mist }} />;
 
   async function save(id: string, reminders: string[]) {
+    if (reminders.length && perm !== "granted") setPerm(await askPermission().catch(() => "denied" as const));
     const r = await plans.save(id, reminders);
     if (r) setItems((cur) => [...(cur ?? []).filter((i) => i.activityId !== id), r]
       .sort((a, b) => a.addedAt.localeCompare(b.addedAt)));
@@ -87,11 +96,14 @@ function Signed({ user }: { user: User }) {
     if (ok) setItems((cur) => (cur ?? []).filter((i) => i.activityId !== id));
     return ok;
   }
-  if (choosing) return <Choose items={items ?? []} onSave={save} onRemove={remove} onDone={() => setChoosing(false)} />;
-  return <Today user={user} items={items} onChoose={() => setChoosing(true)} />;
+  const remindersOff = perm === "denied" && !!items?.some((i) => i.reminders.length);
+  if (choosing) return <Choose items={items ?? []} remindersOff={remindersOff} onSave={save} onRemove={remove} onDone={() => setChoosing(false)} />;
+  return <Today user={user} items={items} scheduled={scheduled} remindersOff={remindersOff} onChoose={() => setChoosing(true)} />;
 }
 
-function Today({ user, items, onChoose }: { user: User; items: PlanItem[] | null; onChoose: () => void }) {
+function Today({ user, items, scheduled, remindersOff, onChoose }: {
+  user: User; items: PlanItem[] | null; scheduled: number | null; remindersOff: boolean; onChoose: () => void;
+}) {
   const now = partOfDay();
   const [db, setDb] = useState<"checking" | "up" | "down">("checking");
   useEffect(() => {
@@ -131,6 +143,15 @@ function Today({ user, items, onChoose }: { user: User; items: PlanItem[] | null
         <Pressable style={items?.length ? [s.open, s.wide] : [s.primary, s.wide]} onPress={onChoose} accessibilityRole="button" testID="open-choose">
           <Text style={items?.length ? s.openText : s.primaryText}>{items?.length ? "Change my activities" : "Choose activities"}</Text>
         </Pressable>
+        {remindersOff ? (
+          <Text style={[s.statusText, { marginTop: 16 }]} testID="reminder-status">
+            Reminders are turned off in your phone settings. Your times are saved for when you turn them on.
+          </Text>
+        ) : !!scheduled && (
+          <Text style={[s.statusText, { marginTop: 16 }]} testID="reminder-status">
+            {scheduled === 1 ? "1 gentle reminder" : `${scheduled} gentle reminders`} set on this phone
+          </Text>
+        )}
         <View style={s.help}>
           <Text style={s.helpTitle}>If it gets heavy</Text>
           <Text style={s.p}>

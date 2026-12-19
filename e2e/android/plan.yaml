@@ -1,5 +1,5 @@
 appId: app.selfmanaging
-name: Choose activities with a reminder; the plan comes back after a restart
+name: Choose activities with a reminder; the reminder is scheduled; the plan comes back after a restart
 ---
 - runFlow: subflows/signup.yaml
 - assertVisible: "Nothing chosen yet. When you are ready, pick one or two small things."
@@ -26,6 +26,7 @@ name: Choose activities with a reminder; the plan comes back after a restart
 - assertNotVisible: { id: "option-thermometer" }
 - tapOn: { id: "choose-done" }
 - assertVisible: { id: "tile-water" }
+- assertVisible: "1 gentle reminder set on this phone"
 - scrollUntilVisible: { element: "How was today?" }
 # saved on the server: still there after a restart
 - stopApp
@@ -34,6 +35,7 @@ name: Choose activities with a reminder; the plan comes back after a restart
     visible: { id: "open-choose" }
     timeout: 30000
 - assertVisible: { id: "tile-water" }
+- assertVisible: "1 gentle reminder set on this phone"
 - tapOn: { id: "open-choose" }
 - assertVisible:
     id: "time-water-09:00"
@@ -44,3 +46,4 @@ name: Choose activities with a reminder; the plan comes back after a restart
     timeout: 10000
 - tapOn: { id: "choose-done" }
 - assertNotVisible: { id: "tile-water" }
+- assertNotVisible: { id: "reminder-status" }

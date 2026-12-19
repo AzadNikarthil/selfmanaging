@@ -7,6 +7,7 @@ import { color, radius, touch } from "@swa/design";
 
 type Props = {
   items: PlanItem[];
+  remindersOff?: boolean;
   onSave: (id: string, reminders: string[]) => Promise<boolean>;
   onRemove: (id: string) => Promise<boolean>;
   onDone: () => void;
@@ -16,7 +17,7 @@ type Props = {
 const presets = ["07:00", "09:00", "13:00", "18:00", "21:00"];
 
 /** Pick activities for the day, with an optional reminder time each. Every change is saved at once. */
-export default function Choose({ items, onSave, onRemove, onDone }: Props) {
+export default function Choose({ items, remindersOff, onSave, onRemove, onDone }: Props) {
   const [msg, setMsg] = useState<string | null>(null);
   const chosen = new Map(items.map((i) => [i.activityId, i]));
   const run = async (p: Promise<boolean>) => setMsg((await p) ? null : "That did not save. Check your connection and try again.");
@@ -31,6 +32,11 @@ export default function Choose({ items, onSave, onRemove, onDone }: Props) {
         </View>
         <View style={{ paddingHorizontal: 16 }}>
           {msg && <Text style={c.note} accessibilityRole="alert" accessibilityLiveRegion="polite">{msg}</Text>}
+          {remindersOff && (
+            <Text style={c.note} testID="reminders-off">
+              Reminders are turned off in your phone settings, so they will stay quiet. Your times are still saved.
+            </Text>
+          )}
           {(Object.keys(sections) as Section[]).map((sec) => {
             const list = catalogue.filter((a) => a.section === sec);
             if (!list.length) return null;

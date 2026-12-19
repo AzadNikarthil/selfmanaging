@@ -1,0 +1,26 @@
+appId: app.selfmanaging
+name: With notifications denied, reminder times are still saved and the app says so calmly
+---
+- runFlow: subflows/signup.yaml
+- stopApp
+- launchApp:
+    permissions: { notifications: deny }
+- extendedWaitUntil:
+    visible: { id: "open-choose" }
+    timeout: 30000
+- tapOn: { id: "open-choose" }
+- tapOn: { id: "choose-water" }
+- extendedWaitUntil:
+    visible: { id: "time-water-09:00" }
+    timeout: 10000
+- tapOn: { id: "time-water-09:00" }
+# Android may still offer the system prompt; decline it
+- tapOn: { text: "Don.t allow", optional: true }
+- extendedWaitUntil:
+    visible: { id: "reminders-off" }
+    timeout: 10000
+- assertVisible:
+    id: "time-water-09:00"
+    selected: true
+- tapOn: { id: "choose-done" }
+- assertVisible: "Reminders are turned off in your phone settings. Your times are saved for when you turn them on."

@@ -22,7 +22,13 @@
     },
     "plugins": [
       "expo-font",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-notifications",
+        {
+          "color": "#1F4E4A"
+        }
+      ]
     ]
   }
 }

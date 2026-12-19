@@ -70,6 +70,7 @@ function Option({ act, item, onAdd, onRemove, onTime }: {
           <label htmlFor={timeId}>Remind me at <span className="opt">(optional)</span></label>
           <input id={timeId} type="time" defaultValue={item.reminders[0] ?? ""}
             onBlur={(e) => { if (e.target.value !== (item.reminders[0] ?? "")) onTime(e.target.value); }} />
+          <span className="opt">Reminders ring on the Android app.</span>
         </div>
       )}
     </div>
