@@ -1,0 +1,33 @@
+appId: app.selfmanaging
+name: Your week, the safety net and the language switch
+---
+- runFlow: subflows/signup.yaml
+- runFlow: { file: subflows/choose.yaml, env: { ACTIVITY: water } }
+- tapOn: { id: "add-water" }
+- tapOn: { id: "add-water" }
+- tapOn: { id: "add-water" }
+- scrollUntilVisible: { element: { id: "open-week" } }
+- tapOn: { id: "open-week" }
+- assertVisible: { id: "week-message", text: "You looked after yourself on 1 day this week. That counts." }
+- assertVisible: { id: "week-water", text: "About 3 glasses a day, on days you noted it." }
+- assertVisible: "Today: 1 activity"
+- back
+- extendedWaitUntil: { visible: { id: "open-week" }, timeout: 10000 }
+# safety net, from Today; Back closes it
+- scrollUntilVisible: { element: { id: "more-help" } }
+- tapOn: { id: "more-help" }
+- extendedWaitUntil: { visible: "Safety net", timeout: 10000 }
+- assertVisible: "call 14416"
+- assertVisible: "If you are in danger right now, call 112."
+- back
+- extendedWaitUntil: { visible: { id: "more-help" }, timeout: 10000 }
+# language: Malayalam can be chosen; English shows until it is approved; the choice is kept
+- scrollUntilVisible: { element: { id: "lang-ml" } }
+- tapOn: { id: "lang-ml" }
+- assertVisible: { id: "lang-note", text: "Malayalam is being written. Until it is ready, you will see English." }
+- stopApp
+- launchApp
+- extendedWaitUntil: { visible: { id: "open-choose" }, timeout: 30000 }
+- scrollUntilVisible: { element: { id: "lang-note" } }
+- tapOn: { id: "lang-en" }
+- assertNotVisible: { id: "lang-note" }

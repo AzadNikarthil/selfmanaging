@@ -9,11 +9,12 @@ function lastWeek(logs: LogSync) {
   for (let i = 0; i < 7; i++) { const d = new Date(); d.setDate(d.getDate() - i); all.push(...logs.entries(localDay(d))); }
   return all;
 }
+const thisWeek = (logs: LogSync) => weekSummary(lastWeek(logs), new Date(), (id) => activities.some((x) => x.id === id));
 
 /** "Your week": from the entries on this device (the last 7 days are always kept), so it works offline. */
 export default function Week({ logs, onBack }: { logs: LogSync; onBack: () => void }) {
   const lang = useLang();
-  const w = weekSummary(lastWeek(logs));
+  const w = thisWeek(logs);
   const max = Math.max(1, ...w.days.map((d) => d.activities));
   return (
     <main className="app">

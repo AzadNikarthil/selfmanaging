@@ -111,7 +111,7 @@ describe("weekSummary", () => {
       e("2026-12-18", "gratitude", { text: "x" }),
       e("2026-12-01", "water"), // outside the week
       e("2026-12-19", "retired_thing"),
-    ], today);
+    ], today, (id) => activities.some((a) => a.id === id));
     expect(w.days.at(-1)!.activities).toBe(3);
     expect(w.days.at(-2)!.activities).toBe(3);
     expect(w.activeDays).toBe(2);

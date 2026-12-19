@@ -116,7 +116,21 @@ professional sees only those logs (audit row written) → patient revokes → ac
   reconnect during a failing attempt); helpline missing on Choose (web + Android) and too small to tap; dots had a
   label but no role; "Added" button's spoken name lacked its visible text; Android Back on Choose closed the app;
   404 body was not in the `{error, message}` shape.
-- [ ] MVP: activity screens for checklist / text / sleep log: **next** · summary · EN/ML switch · safety screen
+- [x] MVP finished, 19 Dec 2026 (web + Android):
+  - Activity screens for every choosable activity: checklists, own list (joy), writing (promise, reflection,
+    words for tomorrow, thanks, boundaries), sleep log, exercise. One set of rules in `packages/content/src/forms.ts`
+    (`formFor`, `validateValue`, `summarize`) used by the server and both apps. Today's entry is replaced when
+    saved again (one sleep log a night). Works offline through the log queue.
+  - "Your week" (`weekSummary`): days with activity, sleep average, water average, what came back most; calm
+    message, no streaks. Computed on the device from the 7-day local copy, so **no `/me/summary` endpoint** (planned
+    one dropped: offline-first and one implementation for both apps).
+  - Safety net (#17) from a "More help" button in the helpline box on every screen (also signed out): helplines
+    + "call 112", bundled in the app (works offline), so **no `/safety/helplines` endpoint**. Personal contacts /
+    safety plan wait for the psychologist's text.
+  - English/Malayalam switch: `strings.ts` + `tr()`, preference kept per device; Malayalam null → English with a
+    note. Welcome-screen text not yet in the table.
+  - #9 Move to music and #10 Body relaxation are "Coming soon" until recordings exist.
+- [ ] Next (after MVP): real-phone test (standalone build), hosting for a PoC, account delete/export (Phase 2)
 - [ ] Phase 2 · [ ] Phase 3
 
 ## 8. Blockers and open items (need people, not code)
@@ -129,6 +143,8 @@ professional sees only those logs (audit row written) → patient revokes → ac
 | Hosting provider/budget; must data stay in India? (DPDP Act) | going live (Phase 3) | Azad |
 | Lawyer check of privacy notice / DPDP compliance | public launch | lawyer |
 | Extra helplines beyond Tele-MANAS 14416 | safety screen content | Azad / psychologist |
+| Recordings for #9 Move to music and #10 Body relaxation | those two activities ("Coming soon") | psychologist |
+| Approve safety-net wording (incl. "If you are in danger right now, call 112") | safety screen | Azad / psychologist |
 
 ## 9. Lessons learned
 **Machine (15 GB RAM, 2 GB swap)**
@@ -183,6 +199,10 @@ professional sees only those logs (audit row written) → patient revokes → ac
 - Maestro `runScript` can call the API (`http.post`) to play "another device"; it reaches the laptop at localhost.
 - `scrollUntilVisible` down a screen leaves its heading off screen; scroll back `direction: UP` before a step
   that waits for the heading.
+
+- A require cycle between shared files makes React Native show a yellow dev-warning toast at the bottom of the
+  screen, which swallowed a Maestro tap on the privacy checkbox. Keep `packages/*` free of import cycles.
+- Android number/time inputs: format "2300" → "23:00" on save, not while typing (typing "230" became "02:30").
 
 **Working**
 - One phase per session; commit and push after each tested step; keep CLAUDE.md and this file current so a new

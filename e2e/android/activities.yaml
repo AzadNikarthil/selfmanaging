@@ -1,0 +1,43 @@
+appId: app.selfmanaging
+name: Activity screens - checklist and sleep log are saved, shown on Today, and kept after a restart
+---
+- runFlow: subflows/signup.yaml
+- runFlow: { file: subflows/choose.yaml, env: { ACTIVITY: space } }
+- runFlow: { file: subflows/choose.yaml, env: { ACTIVITY: sleep_log } }
+- scrollUntilVisible: { element: { id: "open-space" } }
+- tapOn: { id: "open-space" }
+- tapOn: { id: "check-0" }
+- tapOn: { id: "check-4" }
+- scrollUntilVisible: { element: { id: "save-activity" } }
+- tapOn: { id: "save-activity" }
+- scrollUntilVisible: { element: { id: "summary-space" } }
+- assertVisible: { id: "summary-space", text: "2 of 5 done" }
+# sleep log: a calm message when the wake time is missing; times typed without a colon are understood
+- scrollUntilVisible: { element: { id: "open-sleep_log" } }
+- tapOn: { id: "open-sleep_log" }
+- tapOn: { id: "field-bed" }
+- inputText: "2300"
+- hideKeyboard
+- scrollUntilVisible: { element: { id: "save-activity" } }
+- tapOn: { id: "save-activity" }
+- scrollUntilVisible: { element: { id: "activity-message" }, direction: UP }
+- assertVisible: 'Please fill in "Woke up".'
+- scrollUntilVisible: { element: { id: "field-woke" }, direction: UP }
+- tapOn: { id: "field-woke" }
+- inputText: "630"
+- hideKeyboard
+- scrollUntilVisible: { element: { id: "save-activity" } }
+- tapOn: { id: "save-activity" }
+- scrollUntilVisible: { element: { id: "summary-sleep_log" } }
+- assertVisible: { id: "summary-sleep_log", text: "About 7 h 30 min of sleep" }
+- scrollUntilVisible: { element: "Saved to your account", timeout: 30000 }
+- stopApp
+- launchApp
+- extendedWaitUntil: { visible: { id: "open-choose" }, timeout: 30000 }
+- scrollUntilVisible: { element: { id: "summary-space" }, direction: UP }
+- assertVisible: { id: "summary-space", text: "2 of 5 done" }
+# Back from an activity returns to Today
+- tapOn: { id: "open-space" }
+- assertVisible: { id: "activity-screen" }
+- back
+- extendedWaitUntil: { visible: { id: "open-space" }, timeout: 10000 }

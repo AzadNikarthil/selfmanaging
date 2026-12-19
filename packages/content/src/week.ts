@@ -1,5 +1,4 @@
 /** "Your week": a calm look back over the last 7 days, from the entries already on the device (works offline). */
-import { activities } from "./index.ts";
 import { sleepMinutes, type Value } from "./forms.ts";
 
 export type DayEntry = { activityId: string; day: string; value: Value };
@@ -18,7 +17,8 @@ const pad = (n: number) => String(n).padStart(2, "0");
 const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-export function weekSummary(entries: DayEntry[], today = new Date()): Week {
+/** isKnown: activities still in the catalogue (passed in, so this file does not import index.ts: no require cycle). */
+export function weekSummary(entries: DayEntry[], today = new Date(), isKnown: (id: string) => boolean = () => true): Week {
   const days: WeekDay[] = [];
   for (let i = 6; i >= 0; i--) {
     const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
@@ -33,8 +33,7 @@ export function weekSummary(entries: DayEntry[], today = new Date()): Week {
 
   const daysPer = new Map<string, Set<string>>();
   for (const e of inWeek) (daysPer.get(e.activityId) ?? daysPer.set(e.activityId, new Set()).get(e.activityId)!).add(e.day);
-  const known = new Set(activities.map((a) => a.id));
-  const most = [...daysPer].filter(([id]) => known.has(id)).map(([activityId, s]) => ({ activityId, days: s.size }))
+  const most = [...daysPer].filter(([id]) => isKnown(id)).map(([activityId, s]) => ({ activityId, days: s.size }))
     .sort((a, b) => b.days - a.days || a.activityId.localeCompare(b.activityId)).slice(0, 3);
 
   const activeDays = days.filter((d) => d.activities > 0).length;

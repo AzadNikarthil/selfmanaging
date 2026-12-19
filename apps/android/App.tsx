@@ -5,10 +5,13 @@ import { useFonts } from "expo-font";
 import { BalooChettan2_500Medium, BalooChettan2_700Bold } from "@expo-google-fonts/baloo-chettan-2";
 import { AtkinsonHyperlegible_400Regular, AtkinsonHyperlegible_700Bold } from "@expo-google-fonts/atkinson-hyperlegible";
 import { describeSync, localDay, planApi, type PlanItem, type User } from "@swa/api-client";
-import { catalogue, type Activity } from "@swa/content";
+import { catalogue, languages, pick, summarize, tr, type Activity, type Lang, type Value } from "@swa/content";
 import { color, dayTint, partOfDay, radius, touch, type PartOfDay } from "@swa/design";
 
+import ActivityScreen from "./ActivityScreen";
 import Help from "./Help";
+import { setLang, useLang } from "./lang";
+import Week from "./Week";
 import { auth, logs, planCache } from "./auth";
 import Choose from "./Choose";
 import { askPermission, clearReminders, permission, syncReminders, type Permission } from "./reminders";
@@ -16,8 +19,7 @@ import Welcome from "./Welcome";
 
 const plans = planApi(auth, planCache);
 
-const greeting: Record<PartOfDay, string> = { morning: "Good morning", day: "Good afternoon", evening: "Good evening", night: "Still awake?" };
-const partName: Record<PartOfDay, string> = { morning: "This morning", day: "Through the day", evening: "This evening", night: "Before sleep" };
+type Screen = { name: "today" } | { name: "choose" } | { name: "week" } | { name: "activity"; act: Activity };
 const order: PartOfDay[] = ["morning", "day", "evening", "night"];
 
 /** Re-render when the local log copy or its sync status changes. */
@@ -29,6 +31,7 @@ function useLogs() {
 
 function Counter({ act }: { act: Activity }) {
   const l = useLogs();
+  const lang = useLang();
   const goal = Number(act.config?.goal ?? 1);
   const today = l.entries(localDay(), act.id);
   const n = today.reduce((sum, e) => sum + Number(e.value.n ?? 1), 0);
@@ -37,8 +40,8 @@ function Counter({ act }: { act: Activity }) {
   return (
     <View style={[s.tile, done && s.tileDone]} testID={`tile-${act.id}`}>
       <View style={s.tileText}>
-        <Text style={s.name}>{act.title.en}</Text>
-        <Text style={s.hint}>{done ? "Done for today. Well looked after." : act.hint.en}</Text>
+        <Text style={s.name}>{pick(act.title, lang)}</Text>
+        <Text style={s.hint}>{done ? tr("tile.counterDone", lang) : pick(act.hint, lang)}</Text>
         <View style={[s.dots, { marginTop: 8 }]} accessibilityLabel={`${n} of ${goal}`} testID={`count-${act.id}`}>
           {Array.from({ length: Math.max(goal, n) }, (_, i) => <View key={i} style={[s.dot, i < n && s.dotOn]} />)}
         </View>
@@ -57,15 +60,20 @@ function Counter({ act }: { act: Activity }) {
   );
 }
 
-function Tile({ act, part }: { act: Activity; part: PartOfDay }) {
+function Tile({ act, part, onOpen }: { act: Activity; part: PartOfDay; onOpen: () => void }) {
+  const l = useLogs();
+  const lang = useLang();
   if (act.type === "counter") return <Counter act={act} />;
+  const today = l.entries(localDay(), act.id).at(-1);
   return (
-    <View style={[s.tile, part === "evening" && s.tileEvening]}>
+    <View style={[s.tile, part === "evening" && s.tileEvening, !!today && s.tileDone]} testID={`tile-${act.id}`}>
       <View style={s.tileText}>
-        <Text style={s.name}>{act.title.en}</Text>
-        <Text style={s.hint}>{act.hint.en}</Text>
+        <Text style={s.name}>{pick(act.title, lang)}</Text>
+        <Text style={[s.hint, !!today && s.hintDone]} testID={`summary-${act.id}`}>{today ? summarize(act, today.value) : pick(act.hint, lang)}</Text>
       </View>
-      <Pressable style={s.open} accessibilityRole="button"><Text style={s.openText}>Open</Text></Pressable>
+      <Pressable style={s.open} onPress={onOpen} accessibilityRole="button" accessibilityLabel={`Open ${pick(act.title, lang)}`} testID={`open-${act.id}`}>
+        <Text style={s.openText}>{tr("tile.open", lang)}</Text>
+      </Pressable>
     </View>
   );
 }
@@ -90,7 +98,7 @@ export default function App() {
 /** Signed-in shell: loads the plan once and switches between Today and Choose. */
 function Signed({ user }: { user: User }) {
   const [items, setItems] = useState<PlanItem[] | null | undefined>(undefined); // null = could not load
-  const [choosing, setChoosing] = useState(false);
+  const [screen, go] = useState<Screen>({ name: "today" });
   const [perm, setPerm] = useState<Permission | null>(null);
   const [scheduled, setScheduled] = useState<number | null>(null);
   useEffect(() => { plans.load().then(setItems); permission().then(setPerm).catch(() => setPerm("denied")); }, []);
@@ -127,14 +135,28 @@ function Signed({ user }: { user: User }) {
     return ok;
   }
   const remindersOff = perm === "denied" && !!items?.some((i) => i.reminders.length);
-  if (choosing) return <Choose items={items ?? []} remindersOff={remindersOff} onSave={save} onRemove={remove} onDone={() => setChoosing(false)} />;
-  return <Today user={user} items={items} scheduled={scheduled} remindersOff={remindersOff} onChoose={() => setChoosing(true)} />;
+  // today's entry for an activity is replaced, not added to (one reflection a day, one sleep log a night)
+  function saveEntry(act: Activity, value: Value) {
+    for (const old of logs.entries(localDay(), act.id)) logs.remove(old.id);
+    logs.add(act.id, value);
+    go({ name: "today" });
+  }
+  const today = () => go({ name: "today" });
+  if (screen.name === "choose") return <Choose items={items ?? []} remindersOff={remindersOff} onSave={save} onRemove={remove} onDone={today} />;
+  if (screen.name === "week") return <Week logs={logs} onBack={today} />;
+  if (screen.name === "activity")
+    return <ActivityScreen act={screen.act} current={logs.entries(localDay(), screen.act.id).at(-1)?.value} name={user.displayName ?? "me"}
+      onSave={(v) => saveEntry(screen.act, v)} onBack={today} />;
+  return <Today user={user} items={items} scheduled={scheduled} remindersOff={remindersOff} onChoose={() => go({ name: "choose" })}
+    onWeek={() => go({ name: "week" })} onOpen={(act) => go({ name: "activity", act })} />;
 }
 
-function Today({ user, items, scheduled, remindersOff, onChoose }: {
-  user: User; items: PlanItem[] | null; scheduled: number | null; remindersOff: boolean; onChoose: () => void;
+function Today({ user, items, scheduled, remindersOff, onChoose, onWeek, onOpen }: {
+  user: User; items: PlanItem[] | null; scheduled: number | null; remindersOff: boolean;
+  onChoose: () => void; onWeek: () => void; onOpen: (a: Activity) => void;
 }) {
   const now = partOfDay();
+  const lang = useLang();
   const sync = describeSync(useLogs().status);
 
   // The user's plan grouped by the activity's first part of day, starting from now.
@@ -151,25 +173,30 @@ function Today({ user, items, scheduled, remindersOff, onChoose }: {
     <ScrollView style={{ backgroundColor: color.mist }} contentContainerStyle={{ paddingBottom: 48 }}>
       <StatusBar style={now === "night" ? "light" : "dark"} />
       <View style={[s.band, { backgroundColor: tint.bg }]}>
-        <Text style={[s.h1, { color: tint.fg }]}>{greeting[now]}</Text>
-        <Text style={[s.bandP, { color: tint.fg }]}>Pick one small thing. That is enough for now.</Text>
+        <Text style={[s.h1, { color: tint.fg }]}>{tr(`greet.${now}`, lang)}</Text>
+        <Text style={[s.bandP, { color: tint.fg }]}>{tr("today.lead", lang)}</Text>
       </View>
       <View style={s.body}>
         {plan.map((g) => (
           <View key={g.part} style={s.part}>
-            <Text style={s.h2} accessibilityRole="header">{partName[g.part]}</Text>
-            <View style={{ gap: 10 }}>{g.items.map((x) => <Tile key={x.id} act={x} part={g.part} />)}</View>
+            <Text style={s.h2} accessibilityRole="header">{tr(`part.${g.part}`, lang)}</Text>
+            <View style={{ gap: 10 }}>{g.items.map((x) => <Tile key={x.id} act={x} part={g.part} onOpen={() => onOpen(x)} />)}</View>
           </View>
         ))}
         {items === null && (
-          <Text style={[s.note, { marginTop: 24 }]} accessibilityRole="alert">Your activities could not be loaded just now. They are safe; try again in a moment.</Text>
+          <Text style={[s.note, { marginTop: 24 }]} accessibilityRole="alert">{tr("today.loadFailed", lang)}</Text>
         )}
         {items?.length === 0 && (
-          <View style={s.empty}><Text style={s.hint}>Nothing chosen yet. When you are ready, pick one or two small things.</Text></View>
+          <View style={s.empty}><Text style={s.hint}>{tr("today.empty", lang)}</Text></View>
         )}
         <Pressable style={items?.length ? [s.open, s.wide] : [s.primary, s.wide]} onPress={onChoose} accessibilityRole="button" testID="open-choose">
-          <Text style={items?.length ? s.openText : s.primaryText}>{items?.length ? "Change my activities" : "Choose activities"}</Text>
+          <Text style={items?.length ? s.openText : s.primaryText}>{items?.length ? tr("today.change", lang) : tr("today.choose", lang)}</Text>
         </Pressable>
+        {!!items?.length && (
+          <Pressable style={[s.open, s.wide, { marginTop: 12 }]} onPress={onWeek} accessibilityRole="button" testID="open-week">
+            <Text style={s.openText}>{tr("today.week", lang)}</Text>
+          </Pressable>
+        )}
         {remindersOff ? (
           <Text style={[s.statusText, { marginTop: 16 }]} testID="reminder-status">
             Reminders are turned off in your phone settings. Your times are saved for when you turn them on.
@@ -187,11 +214,21 @@ function Today({ user, items, scheduled, remindersOff, onChoose }: {
           </Text>
         </View>
         <View style={s.account}>
-          <Text style={[s.statusText, { flex: 1 }]}>Signed in as {user.displayName ?? user.email}</Text>
+          <Text style={[s.statusText, { flex: 1 }]}>{tr("account.signedInAs", lang, { name: user.displayName ?? user.email })}</Text>
           <Pressable style={s.open} onPress={async () => { await logs.signOut(); await plans.forget(); await auth.logout(); }} accessibilityRole="button" testID="sign-out">
-            <Text style={s.openText}>Sign out</Text>
+            <Text style={s.openText}>{tr("account.signOut", lang)}</Text>
           </Pressable>
         </View>
+        <Text style={[s.statusText, { marginTop: 24 }]} accessibilityRole="header">{tr("account.language", lang)}</Text>
+        <View style={s.langRow} accessibilityRole="radiogroup">
+          {languages.map((l) => (
+            <Pressable key={l.id} style={[s.langBtn, lang === l.id && s.langOn]} onPress={() => setLang(l.id as Lang)}
+              accessibilityRole="radio" accessibilityState={{ checked: lang === l.id }} testID={`lang-${l.id}`}>
+              <Text style={[s.openText, lang === l.id && { color: "#fff" }]}>{l.name}</Text>
+            </Pressable>
+          ))}
+        </View>
+        {lang === "ml" && <Text style={[s.statusText, { marginTop: 8 }]} testID="lang-note">{tr("account.mlSoon", lang)}</Text>}
       </View>
     </ScrollView>
   );
@@ -232,5 +269,9 @@ const s = StyleSheet.create({
   wide: { marginTop: 24, minHeight: touch, alignItems: "center", justifyContent: "center" },
   primary: { borderRadius: radius.pill, backgroundColor: color.kayal },
   primaryText: { fontFamily: "AtkinsonHyperlegible_700Bold", fontSize: 18, color: "#fff" },
+  hintDone: { color: color.leaf, fontFamily: "AtkinsonHyperlegible_700Bold" },
+  langRow: { flexDirection: "row", gap: 10, marginTop: 8 },
+  langBtn: { minHeight: 48, paddingHorizontal: 18, borderRadius: radius.pill, borderWidth: 1, borderColor: color.kayal, justifyContent: "center" },
+  langOn: { backgroundColor: color.kayal },
   statusText: { fontFamily: "AtkinsonHyperlegible_400Regular", fontSize: 14, color: color.muted },
 });
