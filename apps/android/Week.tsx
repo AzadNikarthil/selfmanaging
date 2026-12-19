@@ -41,7 +41,7 @@ export default function Week({ logs, onBack }: { logs: LogSync; onBack: () => vo
           ))}
         </View>
         <Text style={k.h2} accessibilityRole="header">{tr("week.sleep", lang)}</Text>
-        <Text style={k.p} testID="week-sleep">{w.sleepAvgMin === null ? tr("week.sleepNone", lang) : tr("week.sleepAvg", lang, { hours: hoursText(w.sleepAvgMin), nights: w.sleepNights })}</Text>
+        <Text style={k.p} testID="week-sleep">{w.sleepAvgMin === null ? tr("week.sleepNone", lang) : tr(w.sleepNights === 1 ? "week.sleepOne" : "week.sleepAvg", lang, { hours: hoursText(w.sleepAvgMin), nights: w.sleepNights })}</Text>
         {w.waterAvg !== null && <>
           <Text style={k.h2} accessibilityRole="header">{tr("week.water", lang)}</Text>
           <Text style={k.p} testID="week-water">{tr("week.waterAvg", lang, { n: w.waterAvg })}</Text>

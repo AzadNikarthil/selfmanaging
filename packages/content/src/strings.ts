@@ -40,6 +40,7 @@ export const strings = {
   "week.lead": s("A gentle look back. No scores, just what you did."),
   "week.sleep": s("Sleep"),
   "week.sleepAvg": s("On average about {hours} a night, over {nights} nights."),
+  "week.sleepOne": s("About {hours} of sleep, on the one night you noted it."),
   "week.sleepNone": s("Log your sleep in the morning to see it here."),
   "week.water": s("Water"),
   "week.waterAvg": s("About {n} glasses a day, on days you noted it."),

@@ -33,7 +33,7 @@ export default function Week({ logs, onBack }: { logs: LogSync; onBack: () => vo
       </ol>
       <section className="part">
         <h2>{tr("week.sleep", lang)}</h2>
-        <p data-testid="week-sleep">{w.sleepAvgMin === null ? tr("week.sleepNone", lang) : tr("week.sleepAvg", lang, { hours: hoursText(w.sleepAvgMin), nights: w.sleepNights })}</p>
+        <p data-testid="week-sleep">{w.sleepAvgMin === null ? tr("week.sleepNone", lang) : tr(w.sleepNights === 1 ? "week.sleepOne" : "week.sleepAvg", lang, { hours: hoursText(w.sleepAvgMin), nights: w.sleepNights })}</p>
       </section>
       {w.waterAvg !== null && (
         <section className="part">

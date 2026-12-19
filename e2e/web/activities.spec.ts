@@ -120,7 +120,7 @@ test("your week: a calm summary of what was done, sleep and water", async ({ pag
   await page.getByRole("button", { name: "Your week" }).click();
   await expect(page.getByRole("heading", { name: "Your week" })).toBeVisible();
   await expect(page.getByText("You looked after yourself on 1 day this week. That counts.")).toBeVisible();
-  await expect(page.getByTestId("week-sleep")).toHaveText("On average about 8 h a night, over 1 nights.");
+  await expect(page.getByTestId("week-sleep")).toHaveText("About 8 h of sleep, on the one night you noted it.");
   await expect(page.getByTestId("week-water")).toHaveText("About 3 glasses a day, on days you noted it.");
   await expect(page.getByRole("listitem", { name: "Today: 2 activities" })).toBeVisible();
   await page.getByRole("button", { name: "Back" }).click();

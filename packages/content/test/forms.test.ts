@@ -135,6 +135,12 @@ describe("weekSummary", () => {
 });
 
 describe("strings and language", () => {
+  it("never says '1 nights' or '1 days'", () => {
+    expect(tr("week.sleepOne", "en", { hours: "8 h" })).toBe("About 8 h of sleep, on the one night you noted it.");
+    expect(tr("week.sleepAvg", "en", { hours: "7 h", nights: 3 })).toBe("On average about 7 h a night, over 3 nights.");
+    expect(tr("week.day", "en")).toBe("1 day");
+  });
+
   it("falls back to English while Malayalam is not approved", () => {
     expect(tr("today.choose", "ml")).toBe("Choose activities");
     expect(pick({ en: "Water", ml: null }, "ml")).toBe("Water");
