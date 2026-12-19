@@ -1,11 +1,11 @@
-import { useState } from "react";
-import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { privacyNotice, privacyVersion } from "@swa/content";
+import { useEffect, useState } from "react";
+import { BackHandler, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { privacyNotice, privacyVersion, tr } from "@swa/content";
 import { color, radius, touch } from "@swa/design";
 import Help from "./Help";
 import { auth } from "./auth";
 
-type Mode = "register" | "login";
+type Mode = "register" | "login" | "reset";
 
 function Check({ label, checked, onChange, id }: { label: string; checked: boolean; onChange: (v: boolean) => void; id: string }) {
   return (
@@ -28,9 +28,11 @@ export default function Welcome() {
   const [openNotice, setOpenNotice] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
 
   async function submit() {
     setMsg(null);
+    setDone(null);
     if (mode === "register" && (!adult || !agree)) {
       setMsg("Please confirm you are 18 or older and that you have read the privacy note.");
       return;
@@ -42,6 +44,10 @@ export default function Welcome() {
     setBusy(false);
     if (!r.ok) setMsg(r.error === "bad_request" ? "Please check your email, and use a password of at least 8 characters." : r.message);
   }
+
+  if (mode === "reset")
+    return <Reset email={email} onBack={() => setMode("login")}
+      onDone={(e, m) => { setEmail(e); setPassword(""); setMode("login"); setDone(m); }} />;
 
   return (
     <KeyboardAvoidingView behavior="height" style={{ flex: 1, backgroundColor: color.mist }}>
@@ -96,15 +102,96 @@ export default function Welcome() {
                 {openNotice && privacyNotice.points.map((p) => <Text key={p} style={[w.p, { color: color.muted, marginTop: 8 }]}>• {p}</Text>)}
               </View>
               <Check label="I am 18 or older" checked={adult} onChange={setAdult} id="check-adult" />
+              <Text style={w.opt} testID="under18">{tr("auth.under18")}</Text>
               <Check label="I have read the privacy note" checked={agree} onChange={setAgree} id="check-privacy" />
             </>
           )}
 
+          {done && <Text style={[w.note, w.done]} accessibilityLiveRegion="polite" testID="auth-done">{done}</Text>}
           {msg && <Text style={w.note} accessibilityRole="alert" accessibilityLiveRegion="polite" testID="auth-message">{msg}</Text>}
           <Pressable style={[w.primary, busy && { opacity: 0.6 }]} disabled={busy} onPress={submit} accessibilityRole="button" testID="auth-submit">
             <Text style={w.primaryText}>{busy ? "One moment…" : mode === "register" ? "Create my account" : "Sign in"}</Text>
           </Pressable>
+          {mode === "login" && (
+            <Pressable style={[w.ghost, { marginTop: 12, alignItems: "center" }]} onPress={() => { setMsg(null); setMode("reset"); }}
+              accessibilityRole="button" testID="forgot">
+              <Text style={w.ghostText}>{tr("auth.forgot")}</Text>
+            </Pressable>
+          )}
 
+          <Help />
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+/** Forgot password: email → 6-digit code → new password → back to sign in. Android Back returns to sign in. */
+function Reset({ email: start, onDone, onBack }: { email: string; onDone: (email: string, msg: string) => void; onBack: () => void }) {
+  const [email, setEmail] = useState(start);
+  const [sent, setSent] = useState(false);
+  const [code, setCode] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => {
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => { onBack(); return true; });
+    return () => sub.remove();
+  }, [onBack]);
+
+  async function go() {
+    setMsg(null);
+    if (!sent) {
+      setBusy(true);
+      const r = await auth.forgotPassword(email.trim());
+      setBusy(false);
+      if (r.ok) setSent(true);
+      else setMsg(r.error === "bad_request" ? "Please check the email address." : r.message);
+      return;
+    }
+    if (!/^\d{6}$/.test(code.trim())) return setMsg("The code is the 6 numbers in the email.");
+    if (password.length < 8) return setMsg("Please use a password of at least 8 characters.");
+    setBusy(true);
+    const r = await auth.resetPassword(email.trim(), code.trim(), password);
+    setBusy(false);
+    if (r.ok) onDone(email.trim(), tr("reset.done"));
+    else setMsg(r.message);
+  }
+
+  return (
+    <KeyboardAvoidingView behavior="height" style={{ flex: 1, backgroundColor: color.mist }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: 48 }} keyboardShouldPersistTaps="handled" testID="reset">
+        <View style={w.band}>
+          <Text style={w.h1} accessibilityRole="header">{tr("reset.title")}</Text>
+          <Text style={w.bandP} testID="reset-lead">{sent ? tr("reset.sent") : tr("reset.lead")}</Text>
+        </View>
+        <View style={w.body}>
+          <View style={w.field}>
+            <Text style={w.label}>Email</Text>
+            <TextInput style={w.input} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none"
+              autoComplete="email" autoCorrect={false} editable={!sent} accessibilityLabel="Email" testID="reset-email" />
+          </View>
+          {sent && (
+            <>
+              <View style={w.field}>
+                <Text style={w.label}>{tr("reset.code")}</Text>
+                <TextInput style={w.input} value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={6}
+                  autoComplete="one-time-code" accessibilityLabel={tr("reset.code")} testID="reset-code" />
+              </View>
+              <View style={w.field}>
+                <Text style={w.label}>{tr("reset.password")}</Text>
+                <TextInput style={w.input} value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none"
+                  autoComplete="new-password" accessibilityLabel={tr("reset.password")} testID="reset-password" />
+              </View>
+            </>
+          )}
+          {msg && <Text style={w.note} accessibilityRole="alert" accessibilityLiveRegion="polite" testID="reset-message">{msg}</Text>}
+          <Pressable style={[w.primary, busy && { opacity: 0.6 }]} disabled={busy} onPress={go} accessibilityRole="button" testID="reset-submit">
+            <Text style={w.primaryText}>{busy ? "One moment…" : sent ? tr("reset.save") : tr("reset.send")}</Text>
+          </Pressable>
+          <Pressable style={[w.ghost, { marginTop: 12, alignItems: "center" }]} onPress={onBack} accessibilityRole="button" testID="reset-back">
+            <Text style={w.ghostText}>{tr("reset.back")}</Text>
+          </Pressable>
           <Help />
         </View>
       </ScrollView>
@@ -136,6 +223,7 @@ const w = StyleSheet.create({
   tick: { color: "#fff", fontSize: 16, lineHeight: 18 },
   p: { fontFamily: body, fontSize: 17, color: color.ink, lineHeight: 26, flexShrink: 1 },
   note: { marginTop: 16, padding: 12, borderRadius: 14, backgroundColor: "#FBF3E2", borderWidth: 1, borderColor: color.sun, fontFamily: body, fontSize: 16, color: color.ink },
+  done: { backgroundColor: "#E8F3EC", borderColor: color.leaf },
   primary: { marginTop: 20, minHeight: touch, borderRadius: radius.pill, backgroundColor: color.kayal, alignItems: "center", justifyContent: "center" },
   primaryText: { fontFamily: bold, fontSize: 18, color: "#fff" },
   help: { marginTop: 36, padding: 20, borderRadius: radius.tile, backgroundColor: color.paper, borderWidth: 1, borderColor: color.line },

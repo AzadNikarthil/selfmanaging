@@ -8,18 +8,20 @@ import { describeSync, localDay, planApi, type PlanItem, type User } from "@swa/
 import { catalogue, languages, pick, summarize, tr, type Activity, type Lang, type Value } from "@swa/content";
 import { color, dayTint, partOfDay, radius, touch, type PartOfDay } from "@swa/design";
 
+import Account from "./Account";
 import ActivityScreen from "./ActivityScreen";
 import Help from "./Help";
 import { setLang, useLang } from "./lang";
 import Week from "./Week";
 import { auth, logs, planCache } from "./auth";
 import Choose from "./Choose";
+import { useDiscreet } from "./settings";
 import { askPermission, clearReminders, permission, syncReminders, type Permission } from "./reminders";
 import Welcome from "./Welcome";
 
 const plans = planApi(auth, planCache);
 
-type Screen = { name: "today" } | { name: "choose" } | { name: "week" } | { name: "activity"; act: Activity };
+type Screen = { name: "today" } | { name: "choose" } | { name: "week" } | { name: "account" } | { name: "activity"; act: Activity };
 const order: PartOfDay[] = ["morning", "day", "evening", "night"];
 
 /** Re-render when the local log copy or its sync status changes. */
@@ -101,6 +103,7 @@ function Signed({ user }: { user: User }) {
   const [screen, go] = useState<Screen>({ name: "today" });
   const [perm, setPerm] = useState<Permission | null>(null);
   const [scheduled, setScheduled] = useState<number | null>(null);
+  const discreet = useDiscreet();
   useEffect(() => { plans.load().then(setItems); permission().then(setPerm).catch(() => setPerm("denied")); }, []);
   // logs: load the local copy, then send waiting entries when the app comes back and every 20 s while any wait
   useEffect(() => {
@@ -112,7 +115,7 @@ function Signed({ user }: { user: User }) {
   // keep the phone's alarms in step with the plan (also after a change made on the web)
   useEffect(() => {
     if (items) syncReminders(items).then(setScheduled).catch(() => setScheduled(0));
-  }, [items, perm]);
+  }, [items, perm, discreet]);
   if (items === undefined) return <View style={{ flex: 1, backgroundColor: color.mist }} />;
 
   async function save(id: string, reminders: string[]) {
@@ -143,17 +146,19 @@ function Signed({ user }: { user: User }) {
   }
   const today = () => go({ name: "today" });
   if (screen.name === "choose") return <Choose items={items ?? []} remindersOff={remindersOff} onSave={save} onRemove={remove} onDone={today} />;
+  if (screen.name === "account")
+    return <Account onBack={today} onDeleted={async () => { await logs.signOut(); await plans.forget(); }} />;
   if (screen.name === "week") return <Week logs={logs} onBack={today} />;
   if (screen.name === "activity")
     return <ActivityScreen act={screen.act} current={logs.entries(localDay(), screen.act.id).at(-1)?.value} name={user.displayName ?? "me"}
       onSave={(v) => saveEntry(screen.act, v)} onBack={today} />;
   return <Today user={user} items={items} scheduled={scheduled} remindersOff={remindersOff} onChoose={() => go({ name: "choose" })}
-    onWeek={() => go({ name: "week" })} onOpen={(act) => go({ name: "activity", act })} />;
+    onWeek={() => go({ name: "week" })} onAccount={() => go({ name: "account" })} onOpen={(act) => go({ name: "activity", act })} />;
 }
 
-function Today({ user, items, scheduled, remindersOff, onChoose, onWeek, onOpen }: {
+function Today({ user, items, scheduled, remindersOff, onChoose, onWeek, onAccount, onOpen }: {
   user: User; items: PlanItem[] | null; scheduled: number | null; remindersOff: boolean;
-  onChoose: () => void; onWeek: () => void; onOpen: (a: Activity) => void;
+  onChoose: () => void; onWeek: () => void; onAccount: () => void; onOpen: (a: Activity) => void;
 }) {
   const now = partOfDay();
   const lang = useLang();
@@ -213,6 +218,9 @@ function Today({ user, items, scheduled, remindersOff, onChoose, onWeek, onOpen 
             {sync.text}
           </Text>
         </View>
+        <Pressable style={[s.open, s.wide, { marginTop: 16 }]} onPress={onAccount} accessibilityRole="button" testID="open-account">
+          <Text style={s.openText}>{tr("account.open", lang)}</Text>
+        </Pressable>
         <View style={s.account}>
           <Text style={[s.statusText, { flex: 1 }]}>{tr("account.signedInAs", lang, { name: user.displayName ?? user.email })}</Text>
           <Pressable style={s.open} onPress={async () => { await logs.signOut(); await plans.forget(); await auth.logout(); }} accessibilityRole="button" testID="sign-out">

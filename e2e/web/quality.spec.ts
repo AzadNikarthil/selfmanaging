@@ -33,6 +33,24 @@ const screens: [string, (p: Page) => Promise<void>][] = [
     await p.getByRole("button", { name: "More help" }).click();
     await expect(p.getByRole("dialog", { name: "Safety net" })).toBeVisible();
   }],
+  ["Grounding (5-4-3-2-1)", async (p) => {
+    await p.goto("/");
+    await p.getByRole("button", { name: "More help" }).click();
+    await p.getByRole("button", { name: "Try 5-4-3-2-1 grounding" }).click();
+    await expect(p.getByTestId("grounding-step")).toBeVisible();
+  }],
+  ["Forgot password", async (p) => {
+    await p.goto("/");
+    await p.getByRole("tab", { name: "Sign in" }).click();
+    await p.getByRole("button", { name: "Forgot password?" }).click();
+    await expect(p.getByRole("heading", { name: "Set a new password" })).toBeVisible();
+  }],
+  ["Your account", async (p) => {
+    await signUp(p);
+    await p.getByRole("button", { name: "Your account" }).click();
+    await p.getByRole("button", { name: "Delete my account" }).click();
+    await expect(p.getByLabel("Type your password to confirm")).toBeVisible();
+  }],
 ];
 
 for (const [name, open] of screens) {

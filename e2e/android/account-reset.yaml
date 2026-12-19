@@ -1,0 +1,44 @@
+appId: app.selfmanaging
+name: Forgot password - email code, wrong code refused, new password works, old one does not; Back returns to sign in
+---
+- runFlow: subflows/signup.yaml
+- scrollUntilVisible: { element: { id: "sign-out" } }
+- tapOn: { id: "sign-out" }
+- extendedWaitUntil: { visible: "A small space for you", timeout: 10000 }
+- tapOn: { id: "tab-login" }
+- tapOn: { id: "input-email" }
+- inputText: ${output.email}
+- hideKeyboard
+- scrollUntilVisible: { element: { id: "forgot" } }
+- tapOn: { id: "forgot" }
+- assertVisible: "Set a new password"
+# Android Back returns to sign in, then come back
+- back
+- extendedWaitUntil: { visible: { id: "forgot" }, timeout: 10000 }
+- tapOn: { id: "forgot" }
+- tapOn: { id: "reset-submit" }
+- extendedWaitUntil: { visible: ".*a code is on its way.*", timeout: 15000 }
+- runScript: { file: scripts/reset-code.js, env: { EMAIL: "${output.email}" } }
+- tapOn: { id: "reset-code" }
+- inputText: ${output.wrongCode}
+- tapOn: { id: "reset-password" }
+- inputText: "new-river-77"
+- hideKeyboard
+- scrollUntilVisible: { element: { id: "reset-submit" } }
+- tapOn: { id: "reset-submit" }
+- extendedWaitUntil: { visible: { id: "reset-message", text: ".*That code did not work.*" }, timeout: 10000 }
+- tapOn: { id: "reset-code" }
+- eraseText: 10
+- inputText: ${output.code}
+- hideKeyboard
+- scrollUntilVisible: { element: { id: "reset-submit" } }
+- tapOn: { id: "reset-submit" }
+- extendedWaitUntil: { visible: { id: "auth-done", text: "Password changed. Sign in with the new one." }, timeout: 10000 }
+- runScript: { file: scripts/login-status.js, env: { EMAIL: "${output.email}", PASSWORD: "calm-water-42" } }
+- assertTrue: ${output.loginStatus == "401"}
+- tapOn: { id: "input-password" }
+- inputText: "new-river-77"
+- hideKeyboard
+- scrollUntilVisible: { element: { id: "auth-submit" } }
+- tapOn: { id: "auth-submit" }
+- extendedWaitUntil: { visible: { id: "open-choose" }, timeout: 15000 }

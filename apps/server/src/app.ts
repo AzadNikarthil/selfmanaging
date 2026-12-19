@@ -11,13 +11,15 @@ import { sharedSchema, spec } from "./spec.js";
 import { authRoutes } from "./auth/routes.js";
 import { planRoutes } from "./plan/routes.js";
 import { logRoutes } from "./logs/routes.js";
+import { accountRoutes } from "./auth/account.js";
+import { smtpMailer, type Mailer } from "./mail.js";
 
 export { specPath } from "./spec.js";
 
 // ajv-formats is CommonJS; under NodeNext its plugin sits on .default.
 const formats = ((ajvFormats as unknown as { default?: unknown }).default ?? ajvFormats) as never;
 
-export async function buildApp(opts: { databaseUrl?: string; authRateLimit?: number } = {}) {
+export async function buildApp(opts: { databaseUrl?: string; authRateLimit?: number; mailer?: Mailer } = {}) {
   const app = Fastify({
     logger: process.env.NODE_ENV !== "test",
     // reject unknown fields instead of silently dropping them (spec says additionalProperties: false)
@@ -65,6 +67,9 @@ export async function buildApp(opts: { databaseUrl?: string; authRateLimit?: num
           .send({ status: db === "up" ? "ok" : "degraded", db, version: config.version });
       });
       await api.register(authRoutes, { pool, rateMax: opts.authRateLimit ?? config.authRateLimit });
+      await api.register(accountRoutes, {
+        pool, rateMax: opts.authRateLimit ?? config.authRateLimit, mailer: opts.mailer ?? smtpMailer(config.smtpUrl, config.mailFrom),
+      });
       await api.register(planRoutes, { pool });
       await api.register(logRoutes, { pool });
     },

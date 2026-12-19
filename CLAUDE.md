@@ -32,7 +32,7 @@ GitHub: `git@github.com:AzadNikarthil/selfmanaging.git` (public; Azad OK with tr
 
 ```bash
 source scripts/env.sh                 # Android SDK + Maestro on PATH; also caps Android builds (x86_64 only, 4 workers)
-docker compose up -d --wait db        # Postgres (Compose plugin lives in ~/.docker/cli-plugins)
+docker compose up -d --wait db mail   # Postgres + mailpit (dev mail: http://localhost:8025; reset codes land here)
 pnpm dev:server                       # API on :3000, Swagger UI at /docs
 pnpm dev:web                          # web on :5173
 pnpm gen:api                          # regenerate client after editing openapi.yaml
@@ -73,7 +73,7 @@ after building run `cd apps/android/android && ./gradlew --stop` (the idle Gradl
 
 ## MVP defaults (16 Dec 2026, until Azad says otherwise)
 
-Status (details + lessons learned in PLAN.md §7–9, read them first): Phase 0 done. MVP auth ✔ and catalogue + plan ✔ on server, web, Android (Maestro auth, today, plan flows). Reminders ✔ (Android local notifications, `apps/android/reminders.ts`). Logs + offline sync ✔. **MVP complete (19 Dec 2026)**: activity screens (shared rules in `packages/content/src/forms.ts`), Your week, Safety net, EN/ML switch. Next: real-phone test, PoC hosting.
+Status (details + lessons learned in PLAN.md §7–9, read them first): Phase 0 done. MVP auth ✔ and catalogue + plan ✔ on server, web, Android (Maestro auth, today, plan flows). Reminders ✔ (Android local notifications, `apps/android/reminders.ts`). Logs + offline sync ✔. **MVP complete (19 Dec 2026)**: activity screens (shared rules in `packages/content/src/forms.ts`), Your week, Safety net, EN/ML switch. Gap analysis done (PLAN.md §7a); group 1 safety & trust ✔ (forgot password, delete/export account, grounding, under-18 note, private reminders). Next: groups 2–4, real-phone test, PoC hosting.
 Privacy notice `packages/content/src/privacy.ts` v1.0 approved by Azad (17 Dec 2026); lawyer check (DPDP Act) before public launch; bump version on any wording change. Web keeps the session in localStorage: move the refresh token to an httpOnly cookie before public launch.
 Email + password auth (JWT 15 min + rotating refresh, mailpit for dev mail); 18+ only, short privacy notice drafted for Azad to approve;
 helplines = Tele-MANAS 14416 only; #17 Safety net = placeholder screen; #18–19 hidden until text arrives;

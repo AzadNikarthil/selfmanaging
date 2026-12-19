@@ -1,0 +1,51 @@
+appId: app.selfmanaging
+name: Your account - private reminders kept after restart, export, Back, wrong password deletes nothing, delete removes everything
+---
+- runFlow: subflows/signup.yaml
+- runFlow: { file: subflows/choose.yaml, env: { ACTIVITY: water } }
+- tapOn: { id: "add-water" }
+- scrollUntilVisible: { element: "Saved to your account", timeout: 30000 }
+- scrollUntilVisible: { element: { id: "open-account" } }
+- tapOn: { id: "open-account" }
+- assertVisible: "Your account"
+# private reminders: on by default, turned off, still off after a restart
+- assertVisible: { id: "discreet", checked: true }
+- tapOn: { id: "discreet" }
+- assertVisible: { id: "discreet", checked: false }
+- back
+- extendedWaitUntil: { visible: { id: "open-account" }, timeout: 10000 }
+- stopApp
+- launchApp
+- scrollUntilVisible: { element: { id: "open-account" }, timeout: 30000 }
+- tapOn: { id: "open-account" }
+- assertVisible: { id: "discreet", checked: false }
+- tapOn: { id: "discreet" }
+# export opens the phone's share sheet
+- tapOn: { id: "export" }
+- extendedWaitUntil: { visible: ".*Share.*|.*self-managing.*", timeout: 15000 }
+- back
+- extendedWaitUntil: { visible: { id: "account-message", text: "Your file is ready." }, timeout: 10000 }
+# delete: wrong password first
+- scrollUntilVisible: { element: { id: "delete-start" } }
+- assertVisible: ".*cannot be undone.*"
+- tapOn: { id: "delete-start" }
+- tapOn: { id: "delete-password" }
+- inputText: "not-my-password"
+- hideKeyboard
+- scrollUntilVisible: { element: { id: "delete-confirm" } }
+- tapOn: { id: "delete-confirm" }
+- scrollUntilVisible: { element: { id: "account-message", text: ".*nothing was deleted.*" }, timeout: 10000 }
+- scrollUntilVisible: { element: { id: "delete-password" }, direction: UP }
+- tapOn: { id: "delete-password" }
+- eraseText: 20
+- inputText: "calm-water-42"
+- hideKeyboard
+- scrollUntilVisible: { element: { id: "delete-confirm" } }
+- tapOn: { id: "delete-confirm" }
+- extendedWaitUntil: { visible: "A small space for you", timeout: 15000 }
+- runScript: { file: scripts/login-status.js, env: { EMAIL: "${output.email}", PASSWORD: "calm-water-42" } }
+- assertTrue: ${output.loginStatus == "401"}
+# a restart does not bring anything back
+- stopApp
+- launchApp
+- extendedWaitUntil: { visible: "A small space for you", timeout: 30000 }

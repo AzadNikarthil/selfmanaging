@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/env.sh
-docker compose up -d --wait db
+docker compose up -d --wait db mail
 pnpm test                                   # unit + API + contract tests
 (cd e2e && npx playwright test)             # web; starts server + web dev server itself
 if adb get-state >/dev/null 2>&1; then

@@ -1,0 +1,33 @@
+appId: app.selfmanaging
+name: Under-18 note points to the helpline; 5-4-3-2-1 grounding works signed out and in airplane mode
+onFlowComplete:
+  - setAirplaneMode: disabled
+---
+- launchApp: { clearState: true }
+- extendedWaitUntil: { visible: "A small space for you", timeout: 30000 }
+- scrollUntilVisible: { element: { id: "under18" } }
+- assertVisible: { id: "under18", text: ".*Under 18.*14416.*" }
+- scrollUntilVisible: { element: { id: "more-help" } }
+- tapOn: { id: "more-help" }
+- extendedWaitUntil: { visible: "Safety net", timeout: 10000 }
+# offline from here (switched on after opening: in debug builds a dev-server warning toast can cover buttons)
+- setAirplaneMode: enabled
+- scrollUntilVisible: { element: { id: "grounding-open" } }
+- tapOn: { id: "grounding-open" }
+- assertVisible: { id: "grounding-step", text: ".*Name 5.*" }
+- tapOn: { id: "grounding-next" }
+- assertVisible: { id: "grounding-step", text: ".*Name 4.*" }
+- tapOn: { id: "grounding-next" }
+- assertVisible: { id: "grounding-step", text: ".*Name 3.*" }
+- tapOn: { id: "grounding-next" }
+- assertVisible: { id: "grounding-step", text: ".*Name 2.*" }
+- tapOn: { id: "grounding-next" }
+- assertVisible: { id: "grounding-step", text: ".*Name 1.*" }
+- tapOn: { id: "grounding-next" }
+- assertVisible: { id: "grounding-step", text: ".*Well done.*" }
+- tapOn: { id: "grounding-again" }
+- assertVisible: { id: "grounding-step", text: ".*Name 5.*" }
+- back
+- extendedWaitUntil: { notVisible: { id: "grounding" }, timeout: 10000 }
+- assertVisible: { id: "under18" }
+- setAirplaneMode: disabled

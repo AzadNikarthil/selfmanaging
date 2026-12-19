@@ -12,6 +12,13 @@ export interface TokenStore {
   save(session: Session | null): Promise<void>;
 }
 
+export type Export = components["schemas"]["Export"];
+type Fail = { ok: false; error: string; message: string };
+export type Result<T = object> = ({ ok: true } & T) | Fail;
+const OFFLINE: Fail = { ok: false, error: "offline", message: "Cannot reach the server. Check your connection and try again." };
+const fail = (e?: { error: string; message: string }): Fail =>
+  ({ ok: false, error: e?.error ?? "unknown", message: e?.message ?? "Something went wrong." });
+
 type AuthResult = { ok: true; user: User } | { ok: false; error: string; message: string };
 
 /**
@@ -72,7 +79,17 @@ export function createAuth(baseUrl: string, store: TokenStore) {
       if (data) { await set(data); return { ok: true, user: data.user }; }
       return { ok: false, error: error?.error ?? "unknown", message: error?.message ?? "Something went wrong." };
     } catch {
-      return { ok: false, error: "offline", message: "Cannot reach the server. Check your connection and try again." };
+      return OFFLINE;
+    }
+  }
+
+  /** Run a request whose success has no body to keep; map errors and offline to a calm Result. */
+  async function attempt<T>(p: Promise<{ data?: T; error?: { error: string; message: string }; response: Response }>): Promise<Result<{ data?: T }>> {
+    try {
+      const { data, error, response } = await p;
+      return response.ok ? { ok: true, data } : fail(error);
+    } catch {
+      return OFFLINE;
     }
   }
 
@@ -84,6 +101,22 @@ export function createAuth(baseUrl: string, store: TokenStore) {
     onChange(f: (u: User | null) => void) { listeners.add(f); return () => listeners.delete(f); },
     register: (body: RegisterBody) => signIn(raw.POST("/auth/register", { body })),
     login: (body: LoginBody) => signIn(raw.POST("/auth/login", { body })),
+    /** Email a 6-digit code (the answer is the same whether or not the email has an account). */
+    forgotPassword: (email: string) => attempt(raw.POST("/auth/password/forgot", { body: { email } })),
+    /** Set a new password with the code; every device is signed out, so sign in again afterwards. */
+    resetPassword: (email: string, code: string, password: string) =>
+      attempt(raw.POST("/auth/password/reset", { body: { email, code, password } })),
+    /** Delete the account and everything in it; on success this device is signed out. */
+    async deleteAccount(password: string): Promise<Result> {
+      const r = await attempt(api.DELETE("/me", { body: { password } }));
+      if (r.ok) await set(null);
+      return r;
+    },
+    /** Everything the server keeps about the user, as one document. */
+    async exportData(): Promise<Result<{ data: Export }>> {
+      const r = await attempt(api.GET("/me/export"));
+      return r.ok ? { ok: true, data: r.data! } : r;
+    },
     async logout() {
       const t = session?.refreshToken;
       await set(null);

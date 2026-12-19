@@ -2,6 +2,7 @@ import { useEffect, useMemo, useReducer, useState } from "react";
 import { describeSync, localDay, planApi, type PlanItem, type User } from "@swa/api-client";
 import { catalogue, languages, pick, summarize, tr, type Activity, type Lang, type Value } from "@swa/content";
 import { dayTint, partOfDay, type PartOfDay } from "@swa/design";
+import Account from "./Account";
 import ActivityScreen from "./ActivityScreen";
 import Help from "./Help";
 import { auth, logs, planCache } from "./auth";
@@ -12,7 +13,7 @@ import Welcome from "./Welcome";
 
 const plans = planApi(auth, planCache);
 const order: PartOfDay[] = ["morning", "day", "evening", "night"];
-type Screen = { name: "today" } | { name: "choose" } | { name: "week" } | { name: "activity"; act: Activity };
+type Screen = { name: "today" } | { name: "choose" } | { name: "week" } | { name: "account" } | { name: "activity"; act: Activity };
 
 /** Re-render when the local log copy or its sync status changes. */
 function useLogs() {
@@ -121,16 +122,18 @@ function Signed({ user }: { user: User }) {
   }
   const today = () => go({ name: "today" });
   if (screen.name === "choose") return <Choose items={items ?? []} onSave={save} onRemove={remove} onDone={today} />;
+  if (screen.name === "account")
+    return <Account onBack={today} onDeleted={async () => { await logs.signOut(); await plans.forget(); }} />;
   if (screen.name === "week") return <Week logs={logs} onBack={today} />;
   if (screen.name === "activity")
     return <ActivityScreen act={screen.act} current={logs.entries(localDay(), screen.act.id).at(-1)?.value} name={user.displayName ?? "me"}
       onSave={(v) => saveEntry(screen.act, v)} onBack={today} />;
   return <Today user={user} items={items} onChoose={() => go({ name: "choose" })} onWeek={() => go({ name: "week" })}
-    onOpen={(act) => go({ name: "activity", act })} />;
+    onAccount={() => go({ name: "account" })} onOpen={(act) => go({ name: "activity", act })} />;
 }
 
-function Today({ user, items, onChoose, onWeek, onOpen }: {
-  user: User; items: PlanItem[] | null; onChoose: () => void; onWeek: () => void; onOpen: (a: Activity) => void;
+function Today({ user, items, onChoose, onWeek, onAccount, onOpen }: {
+  user: User; items: PlanItem[] | null; onChoose: () => void; onWeek: () => void; onAccount: () => void; onOpen: (a: Activity) => void;
 }) {
   const now = partOfDay();
   const lang = useLang();
@@ -172,6 +175,7 @@ function Today({ user, items, onChoose, onWeek, onOpen }: {
       </p>
       <div className="account">
         <span>{tr("account.signedInAs", lang, { name: user.displayName ?? user.email })}</span>
+        <button className="ghost" onClick={onAccount}>{tr("account.open", lang)}</button>
         <button className="ghost" onClick={async () => { await logs.signOut(); await plans.forget(); await auth.logout(); }}>{tr("account.signOut", lang)}</button>
       </div>
       <fieldset className="lang">

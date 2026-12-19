@@ -11,8 +11,8 @@ const MAX_VALUE_BYTES = 4096;
 
 type Input = { id: string; activityId: string; day: string; at: string; value: Record<string, unknown> };
 type Row = { id: string; activity_id: string; day: string; at: Date; value: object; created_at: Date; deleted_at: Date | null };
-const cols = "id, activity_id, to_char(day, 'YYYY-MM-DD') as day, at, value, created_at, deleted_at";
-const toEntry = (r: Row) => ({
+export const cols = "id, activity_id, to_char(day, 'YYYY-MM-DD') as day, at, value, created_at, deleted_at";
+export const toEntry = (r: Row) => ({
   id: r.id, activityId: r.activity_id, day: r.day, at: r.at.toISOString(), value: r.value, createdAt: r.created_at.toISOString(),
   ...(r.deleted_at && { deleted: true }),
 });

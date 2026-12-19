@@ -136,7 +136,30 @@ professional sees only those logs (audit row written) → patient revokes → ac
   **Before any public release: HTTPS only, remove cleartext, own signing key, all ABIs.**
 - [ ] Next: test on Azad's phone (needs the laptop's Wi-Fi IP in EXPO_PUBLIC_API_URL and an arm64 build),
   hosting for a PoC, account delete/export (Phase 2)
+- [x] Gap analysis, 19 Dec 2026 (requirements v0.1 vs what is built; details in §7a). Group 1 "safety and trust" done:
+  - Forgot password: `POST /auth/password/forgot` (always 202, same answer for unknown emails; email not awaited so
+    timing is equal) → 6-digit code by email (sha256 with the row id in the DB, 30 min, 5 wrong tries, a new code
+    replaces the old) → `POST /auth/password/reset` (signs every device out). Mail: nodemailer → mailpit in dev
+    (`docker compose up -d mail`, http://localhost:8025); production needs `SMTP_URL` + `MAIL_FROM`.
+  - Delete account `DELETE /me` (password required, 403 wrong_password; cascades plan, logs, sessions, codes; email
+    free again) and export `GET /me/export` (user + plan + every entry, no 93-day limit, no secrets). Web downloads a
+    JSON file; Android uses the share sheet (RN `Share`, no native module).
+  - 5-4-3-2-1 grounding (SF-1) inside the Safety net: bundled, works signed out and offline, nothing saved.
+    Wording drafted from the requirements: **needs the psychologist's approval**.
+  - Under-18 line under "I am 18 or older": the app is for adults, Tele-MANAS is for any age.
+  - Android "Keep reminders private" (on by default): lock-screen reminder says only "A gentle reminder".
+- [ ] Group 2 effortless input: one-tap mood (needs #18–19 text), sleep log as taps, kind restart message
+- [ ] Group 3 feel and habit: small celebrations, templates, interval/every-N-days reminders, pause, log yesterday
+- [ ] Group 4 patterns: monthly/calendar view (keep more than 7 days on the phone)
 - [ ] Phase 2 · [ ] Phase 3
+
+### 7a. Gap analysis (19 Dec 2026)
+MUST in requirements §9 but not built yet: one-tap mood check-in (EM-1), templates + goal → plan (AP-2),
+frequency/interval reminders (AP-3, SO-1), monthly/calendar views (AP-5, RP-1), rewards (EN-2), kind restart
+copy, sleep log as taps (SL-1: wake-up count, dreams yes/no). Real-life gaps found: app lock (PIN/fingerprint),
+pause reminders, logging for yesterday, night-shift day boundary (SL-2), email verification, in-app feedback for
+pilot testers. For the psychologist: what to do when free text shows crisis words (keyword helpline card, no AI?),
+whether the self-care check-in (SC-4) is MVP, grounding wording.
 
 ## 8. Blockers and open items (need people, not code)
 | Needed | Blocks | Who |
@@ -149,6 +172,8 @@ professional sees only those logs (audit row written) → patient revokes → ac
 | Lawyer check of privacy notice / DPDP compliance | public launch | lawyer |
 | Extra helplines beyond Tele-MANAS 14416 | safety screen content | Azad / psychologist |
 | Recordings for #9 Move to music and #10 Body relaxation | those two activities ("Coming soon") | psychologist |
+| Approve grounding (5-4-3-2-1) wording; decide on crisis words in free text; SC-4 in MVP? | safety | psychologist |
+| Email provider for production (SMTP_URL) | forgot password on the live server | Azad |
 | Approve safety-net wording (incl. "If you are in danger right now, call 112") | safety screen | Azad / psychologist |
 
 ## 9. Lessons learned
@@ -208,6 +233,12 @@ professional sees only those logs (audit row written) → patient revokes → ac
 - A require cycle between shared files makes React Native show a yellow dev-warning toast at the bottom of the
   screen, which swallowed a Maestro tap on the privacy checkbox. Keep `packages/*` free of import cycles.
 - Android number/time inputs: format "2300" → "23:00" on save, not while typing (typing "230" became "02:30").
+
+- In debug builds, any dev warning toast (require cycle, dev server lost in airplane mode) can cover a button and
+  swallow a Maestro tap: open screens first, then switch airplane mode on.
+- `assembleRelease` deletes nothing, but a debug APK is not kept around: after a release build, rebuild debug
+  (`scripts` build) before running Maestro, or the flows run against old bundled JS.
+- Native builds with the emulator stopped leave ~7 GB free even with Chrome open; no need to close Chrome then.
 
 **Working**
 - One phase per session; commit and push after each tested step; keep CLAUDE.md and this file current so a new

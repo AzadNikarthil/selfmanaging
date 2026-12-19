@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Self Managing App API
-  version: 0.3.0
+  version: 0.4.0
 servers:
   - url: /api/v1
 paths:
@@ -89,6 +89,40 @@ paths:
       responses:
         "204": { description: Signed out (also when the token was already invalid) }
         "400": { $ref: "#/components/responses/BadRequest" }
+  /auth/password/forgot:
+    post:
+      operationId: forgotPassword
+      summary: Email a 6-digit reset code (same answer whether or not the email has an account)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ForgotRequest" }
+      responses:
+        "202":
+          description: If the account exists, a code is on its way (valid 30 minutes)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Message" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "429": { $ref: "#/components/responses/TooMany" }
+  /auth/password/reset:
+    post:
+      operationId: resetPassword
+      summary: Set a new password with the emailed code; signs out every device
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ResetRequest" }
+      responses:
+        "204": { description: Password changed; sign in with the new one }
+        "400":
+          description: Invalid request, or the code is wrong, used, expired or tried too often (error invalid_code)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429": { $ref: "#/components/responses/TooMany" }
   /me:
     get:
       operationId: getMe
@@ -100,6 +134,37 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    delete:
+      operationId: deleteMe
+      summary: Delete the account and everything in it (plan, logs, sessions). Cannot be undone.
+      security: [{ bearer: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DeleteMeRequest" }
+      responses:
+        "204": { description: Deleted }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403":
+          description: Wrong password (error wrong_password)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429": { $ref: "#/components/responses/TooMany" }
+  /me/export:
+    get:
+      operationId: exportMe
+      summary: Everything stored about the user, as one JSON document
+      security: [{ bearer: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Export" }
         "401": { $ref: "#/components/responses/Unauthorized" }
   /activities:
     get:
@@ -274,6 +339,49 @@ components:
       properties:
         error: { type: string, description: "Machine code, e.g. invalid_credentials, email_taken, bad_request" }
         message: { type: string }
+    Message:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string }
+    ForgotRequest:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+    ResetRequest:
+      type: object
+      additionalProperties: false
+      required: [email, code, password]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        code: { type: string, pattern: "^[0-9]{6}$" }
+        password: { type: string, minLength: 8, maxLength: 128 }
+    DeleteMeRequest:
+      type: object
+      additionalProperties: false
+      required: [password]
+      properties:
+        password: { type: string, minLength: 1, maxLength: 128 }
+    Export:
+      type: object
+      required: [exportedAt, user, plan, logs]
+      properties:
+        exportedAt: { type: string, format: date-time }
+        user:
+          type: object
+          required: [id, email, displayName, createdAt, adultConfirmedAt, privacyVersion, privacyAcceptedAt]
+          properties:
+            id: { type: string, format: uuid }
+            email: { type: string, format: email }
+            displayName: { type: [string, "null"] }
+            createdAt: { type: string, format: date-time }
+            adultConfirmedAt: { type: string, format: date-time }
+            privacyVersion: { type: string }
+            privacyAcceptedAt: { type: string, format: date-time }
+        plan: { type: array, items: { $ref: "#/components/schemas/PlanItem" } }
+        logs: { type: array, items: { $ref: "#/components/schemas/LogEntry" }, description: "All entries ever saved, oldest first (deleted ones left out)" }
     RegisterRequest:
       type: object
       additionalProperties: false

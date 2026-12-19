@@ -43,3 +43,14 @@ export async function addWater(page: Page, times = 1) {
   for (let i = 0; i < times; i++) await waterTile(page).getByRole("button", { name: /add one glass/i }).click();
 }
 export const saved = (page: Page) => expect(page.getByTestId("server-status")).toHaveAttribute("data-state", "up");
+
+/** The 6-digit code from the newest reset email to this address (read from mailpit, the dev mail catcher). */
+export async function resetCode(email: string): Promise<string> {
+  for (let i = 0; i < 50; i++) {
+    const r = await fetch(`http://localhost:8025/api/v1/search?query=${encodeURIComponent(`to:"${email}"`)}`);
+    const m = (await r.json()).messages?.[0];
+    if (m) return /(\d{6})/.exec(m.Subject)![1];
+    await new Promise((x) => setTimeout(x, 200));
+  }
+  throw new Error(`no reset email for ${email}`);
+}

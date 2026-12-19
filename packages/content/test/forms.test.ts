@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activities, catalogue, choosable, formFor, helplines, hoursText, languages, pick, sleepMinutes, strings, summarize, tr, validateValue, weekSummary } from "../src/index.ts";
+import { activities, catalogue, grounding, choosable, formFor, helplines, hoursText, languages, pick, sleepMinutes, strings, summarize, tr, validateValue, weekSummary } from "../src/index.ts";
 
 const act = (id: string) => activities.find((a) => a.id === id)!;
 
@@ -131,6 +131,34 @@ describe("weekSummary", () => {
       const es = Array.from({ length: n }, (_, i) => e(`2026-12-${19 - i}`, "water"));
       expect(weekSummary(es, today).message).not.toMatch(/\b(streak|missed|only|failed|should)\b/i);
     }
+  });
+});
+
+describe("grounding (5-4-3-2-1)", () => {
+  it("counts down 5, 4, 3, 2, 1 through the five senses", () => {
+    expect(grounding.steps.map((x) => x.n)).toEqual([5, 4, 3, 2, 1]);
+    expect(grounding.steps.map((x) => x.sense)).toEqual(["see", "hear", "touch", "smell", "taste"]);
+    for (const x of grounding.steps) expect(x.text).toContain(String(x.n));
+  });
+  it("is short, calm and never pushes", () => {
+    for (const t of [grounding.intro, grounding.done, ...grounding.steps.map((x) => x.text)]) {
+      expect(t.length).toBeLessThan(120);
+      expect(t).not.toMatch(/\b(must|should|failed|wrong you)\b/i);
+    }
+  });
+});
+
+describe("account and reset text", () => {
+  it("the under-18 note still points to a helpline", () => {
+    expect(tr("auth.under18")).toContain(helplines[0].number);
+  });
+  it("discreet reminders never name the activity", () => {
+    expect(tr("reminder.discreetTitle")).toBe("A gentle reminder");
+    for (const a of activities) expect(tr("reminder.discreetTitle") + tr("reminder.body")).not.toContain(a.title.en);
+  });
+  it("deleting is described honestly: everything, every device, cannot be undone", () => {
+    expect(tr("account.deleteNote")).toMatch(/every entry/);
+    expect(tr("account.deleteNote")).toMatch(/cannot be undone/);
   });
 });
 

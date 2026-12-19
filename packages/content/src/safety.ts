@@ -14,3 +14,24 @@ export const safetyNet = {
   emergency: "If you are in danger right now, call 112.",
   comingSoon: "Soon you can also keep the names and numbers of people you trust here, and your own plan for hard moments.",
 };
+
+/**
+ * Grounding, 5-4-3-2-1 (requirements SF-1, MUST). Wording drafted from the psychologist's description;
+ * needs their approval like the rest of the safety net. Nothing is saved: it is only a guide.
+ */
+export const grounding = {
+  open: "Try 5-4-3-2-1 grounding",
+  title: "5-4-3-2-1",
+  intro: "This brings you back to right here, right now. Go slowly. There is no wrong answer.",
+  steps: [
+    { n: 5, sense: "see", text: "Look around. Name 5 things you can see." },
+    { n: 4, sense: "hear", text: "Listen. Name 4 sounds you can hear." },
+    { n: 3, sense: "touch", text: "Name 3 things you can touch or feel, like your feet on the floor." },
+    { n: 2, sense: "smell", text: "Name 2 things you can smell. If nothing, think of 2 smells you like." },
+    { n: 1, sense: "taste", text: "Name 1 thing you can taste, or take a sip of water." },
+  ],
+  done: "Well done. Take one slow breath out. You can do this again any time.",
+  next: "Next",
+  again: "Start again",
+  close: "Close",
+};

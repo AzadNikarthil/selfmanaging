@@ -132,6 +132,73 @@ describe("auth", () => {
   });
 });
 
+describe("account", () => {
+  it("forgot password sends the email and returns ok; offline is calm", async () => {
+    let body: unknown;
+    routes["POST /api/v1/auth/password/forgot"] = async (r) => { body = await r.json(); return json(202, { message: "On its way." }); };
+    const auth = createAuth(BASE, memStore());
+    expect((await auth.forgotPassword("a@example.test")).ok).toBe(true);
+    expect(body).toEqual({ email: "a@example.test" });
+    delete routes["POST /api/v1/auth/password/forgot"];
+    expect(await auth.forgotPassword("a@example.test")).toMatchObject({ ok: false, error: "offline" });
+  });
+
+  it("reset passes the server's 'invalid_code' message through and does not sign in", async () => {
+    routes["POST /api/v1/auth/password/reset"] = () => json(400, { error: "invalid_code", message: "That code did not work." });
+    const store = memStore();
+    const auth = createAuth(BASE, store);
+    expect(await auth.resetPassword("a@example.test", "123456", "new-river-77"))
+      .toEqual({ ok: false, error: "invalid_code", message: "That code did not work." });
+    routes["POST /api/v1/auth/password/reset"] = () => json(204);
+    expect((await auth.resetPassword("a@example.test", "123456", "new-river-77")).ok).toBe(true);
+    expect(store.s).toBeNull();
+  });
+
+  it("delete sends the password with the token and signs this device out", async () => {
+    let auth_ = "";
+    routes["DELETE /api/v1/me"] = (r) => { auth_ = r.headers.get("Authorization") ?? ""; return json(204); };
+    const store = memStore(session(1));
+    const auth = createAuth(BASE, store);
+    await auth.init();
+    const seen: unknown[] = [];
+    auth.onChange((u) => seen.push(u));
+    expect((await auth.deleteAccount("calm-water-42")).ok).toBe(true);
+    expect(auth_).toBe("Bearer access-1");
+    expect(store.s).toBeNull();
+    expect(auth.user).toBeNull();
+    expect(seen).toEqual([null]);
+  });
+
+  it("a wrong password keeps the session (nothing deleted)", async () => {
+    routes["DELETE /api/v1/me"] = () => json(403, { error: "wrong_password", message: "That password is not right." });
+    const store = memStore(session(1));
+    const auth = createAuth(BASE, store);
+    await auth.init();
+    expect(await auth.deleteAccount("nope")).toMatchObject({ ok: false, error: "wrong_password" });
+    expect(store.s?.accessToken).toBe("access-1");
+  });
+
+  it("export returns the document; offline is calm", async () => {
+    const doc = { exportedAt: "2026-12-19T10:00:00Z", user: { ...user, adultConfirmedAt: "x", privacyVersion: "1.0", privacyAcceptedAt: "x" }, plan: [], logs: [] };
+    routes["GET /api/v1/me/export"] = () => json(200, doc);
+    const auth = createAuth(BASE, memStore(session(1)));
+    await auth.init();
+    expect(await auth.exportData()).toEqual({ ok: true, data: doc });
+    delete routes["GET /api/v1/me/export"];
+    expect(await auth.exportData()).toMatchObject({ ok: false, error: "offline" });
+  });
+
+  it("export after the access token expired refreshes once and retries", async () => {
+    let n = 0;
+    routes["GET /api/v1/me/export"] = (r) => (r.headers.get("Authorization") === "Bearer access-2" ? json(200, { ok: 1 }) : json(401, { error: "unauthorized", message: "x" }));
+    routes["POST /api/v1/auth/refresh"] = () => { n++; return json(200, session(2)); };
+    const auth = createAuth(BASE, memStore(session(1)));
+    await auth.init();
+    expect((await auth.exportData()).ok).toBe(true);
+    expect(n).toBe(1);
+  });
+});
+
 describe("plan cache", () => {
   function cache(initial: string | null = null) {
     const m = { data: initial, async load() { return m.data; }, async save(d: string | null) { m.data = d; } };

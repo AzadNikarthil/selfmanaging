@@ -9,7 +9,7 @@ const byId = new Map(catalogue.map((a) => [a.id, a]));
 const toApi = ({ status, ...a }: Activity) => ({ ...a, status: status ?? "ready" });
 
 type ItemRow = { activity_id: string; reminders: string[]; added_at: Date };
-const toItem = (r: ItemRow) => ({ activityId: r.activity_id, reminders: r.reminders, addedAt: r.added_at.toISOString() });
+export const toItem = (r: ItemRow) => ({ activityId: r.activity_id, reminders: r.reminders, addedAt: r.added_at.toISOString() });
 
 export async function planRoutes(api: FastifyInstance, { pool }: { pool: pg.Pool }) {
   api.get("/activities", { schema: paramSchemas("/activities", "get") }, async (req) => {

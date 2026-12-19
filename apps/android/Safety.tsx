@@ -1,9 +1,11 @@
+import { useState } from "react";
 import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { helplines, safetyNet } from "@swa/content";
+import { grounding, helplines, safetyNet } from "@swa/content";
 import { color, radius } from "@swa/design";
 
 /** Safety net (#17) over any screen; Back closes it. Bundled text: shows with no connection. */
 export default function Safety({ onClose }: { onClose: () => void }) {
+  const [step, setStep] = useState<number | null>(null); // grounding: null = not started, 0..4 steps, 5 = done
   return (
     <Modal visible animationType="slide" onRequestClose={onClose}>
       <ScrollView style={{ backgroundColor: color.mist }} contentContainerStyle={{ paddingBottom: 48 }} testID="safety">
@@ -21,6 +23,32 @@ export default function Safety({ onClose }: { onClose: () => void }) {
               </Pressable>
             </View>
           ))}
+          {step === null ? (
+            <Pressable style={x.ghost} onPress={() => setStep(0)} accessibilityRole="button" testID="grounding-open">
+              <Text style={x.ghostText}>{grounding.open}</Text>
+            </Pressable>
+          ) : (
+            <View style={x.tile} testID="grounding">
+              <Text style={x.name} accessibilityRole="header">{grounding.title}</Text>
+              {step === 0 && <Text style={[x.p, { color: color.muted }]}>{grounding.intro}</Text>}
+              {step < grounding.steps.length ? (
+                <>
+                  <Text style={x.big} importantForAccessibility="no">{grounding.steps[step].n}</Text>
+                  <Text style={x.p} testID="grounding-step" accessibilityLiveRegion="polite">{grounding.steps[step].text}</Text>
+                  <Pressable style={x.call} onPress={() => setStep(step + 1)} accessibilityRole="button" testID="grounding-next">
+                    <Text style={x.callText}>{grounding.next}</Text>
+                  </Pressable>
+                </>
+              ) : (
+                <>
+                  <Text style={[x.p, { marginTop: 8 }]} testID="grounding-step" accessibilityLiveRegion="polite">{grounding.done}</Text>
+                  <Pressable style={x.ghost} onPress={() => setStep(0)} accessibilityRole="button" testID="grounding-again">
+                    <Text style={x.ghostText}>{grounding.again}</Text>
+                  </Pressable>
+                </>
+              )}
+            </View>
+          )}
           <Pressable onPress={() => Linking.openURL("tel:112")} accessibilityRole="link" accessibilityLabel="call 112" style={{ marginTop: 20, minHeight: 48, justifyContent: "center" }}>
             <Text style={[x.p, { fontFamily: "AtkinsonHyperlegible_700Bold" }]}>{safetyNet.emergency}</Text>
           </Pressable>
@@ -44,5 +72,8 @@ const x = StyleSheet.create({
   soon: { marginTop: 16, padding: 16, borderWidth: 1, borderStyle: "dashed", borderColor: color.line, borderRadius: radius.tile, color: color.muted },
   call: { alignSelf: "flex-start", minHeight: 48, marginTop: 10, paddingHorizontal: 20, borderRadius: radius.pill, backgroundColor: color.kayal, justifyContent: "center" },
   callText: { fontFamily: "AtkinsonHyperlegible_700Bold", fontSize: 17, color: "#fff" },
+  big: { fontFamily: "BalooChettan2_700Bold", fontSize: 56, lineHeight: 64, color: color.kayal, marginTop: 8 },
+  ghost: { marginTop: 20, minHeight: 56, borderWidth: 1, borderColor: color.line, borderRadius: radius.pill, backgroundColor: color.paper, alignItems: "center", justifyContent: "center" },
+  ghostText: { fontFamily: "AtkinsonHyperlegible_700Bold", fontSize: 17, color: color.kayal },
   back: { marginTop: 24, minHeight: 56, borderRadius: radius.pill, backgroundColor: color.kayal, alignItems: "center", justifyContent: "center" },
 });

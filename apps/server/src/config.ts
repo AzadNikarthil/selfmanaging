@@ -11,5 +11,7 @@ export const config = {
   jwtSecret: env.JWT_SECRET ?? "dev-only-secret-change-me-0123456789abcdef",
   accessTtlSeconds: 15 * 60,
   refreshTtlDays: 30,
+  smtpUrl: env.SMTP_URL ?? "smtp://127.0.0.1:1025", // mailpit in dev (docker compose `mail`)
+  mailFrom: env.MAIL_FROM ?? "Self Managing <no-reply@selfmanaging.local>",
   authRateLimit: Number(env.AUTH_RATE_LIMIT ?? (env.NODE_ENV === "test" ? 10000 : 10)), // per IP per minute
 };

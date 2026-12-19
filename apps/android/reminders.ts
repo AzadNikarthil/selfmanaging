@@ -1,7 +1,8 @@
 import * as Notifications from "expo-notifications";
 import { AndroidImportance } from "expo-notifications";
 import type { PlanItem } from "@swa/api-client";
-import { catalogue } from "@swa/content";
+import { catalogue, tr } from "@swa/content";
+import { getDiscreet } from "./settings";
 
 /**
  * Local daily reminders from the plan's reminder times. The plan on the server is the source of truth:
@@ -42,6 +43,7 @@ export async function syncReminders(items: PlanItem[]): Promise<number> {
   await Notifications.cancelAllScheduledNotificationsAsync();
   if ((await permission()) !== "granted") return 0;
   await ensureChannel();
+  const discreet = getDiscreet(); // lock-screen text never names the activity when on (the default)
   for (const item of items) {
     const act = catalogue.find((a) => a.id === item.activityId);
     if (!act) continue;
@@ -49,7 +51,7 @@ export async function syncReminders(items: PlanItem[]): Promise<number> {
       const [hour, minute] = t.split(":").map(Number);
       await Notifications.scheduleNotificationAsync({
         identifier: `${act.id}@${t}`,
-        content: { title: act.title.en, body: "A gentle nudge, if you have a moment.", data: { activityId: act.id } },
+        content: { title: discreet ? tr("reminder.discreetTitle") : act.title.en, body: tr("reminder.body"), data: { activityId: act.id } },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour, minute, channelId: CHANNEL },
       });
     }
