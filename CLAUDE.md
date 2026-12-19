@@ -42,6 +42,8 @@ emulator -avd swa_pixel -no-window -memory 2048 &  # start AFTER the build finis
 cd apps/android && npx expo run:android   # build + install debug app; then `npx expo start`
 maestro test e2e/android              # Android E2E
 pnpm e2e                              # everything above in one go (scripts/e2e.sh)
+cd apps/android/android && ./gradlew assembleRelease && ./gradlew --stop   # standalone APK (JS bundled, no Metro); ask before closing Chrome
+bash scripts/try-android.sh           # try it: db + API + emulator window + install + launch the release APK
 python3 make_docx.py                  # rebuild the transcripts .docx
 ```
 

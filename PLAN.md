@@ -130,7 +130,12 @@ professional sees only those logs (audit row written) → patient revokes → ac
   - English/Malayalam switch: `strings.ts` + `tr()`, preference kept per device; Malayalam null → English with a
     note. Welcome-screen text not yet in the table.
   - #9 Move to music and #10 Body relaxation are "Coming soon" until recordings exist.
-- [ ] Next (after MVP): real-phone test (standalone build), hosting for a PoC, account delete/export (Phase 2)
+- [x] Standalone release APK, 19 Dec 2026 (22 MB, signed with the debug key, x86_64 only for the emulator):
+  `scripts/try-android.sh` runs it on the laptop. Plain http to the laptop API is allowed through
+  expo-build-properties `usesCleartextTraffic` (app.json's own key was ignored, so release builds blocked http).
+  **Before any public release: HTTPS only, remove cleartext, own signing key, all ABIs.**
+- [ ] Next: test on Azad's phone (needs the laptop's Wi-Fi IP in EXPO_PUBLIC_API_URL and an arm64 build),
+  hosting for a PoC, account delete/export (Phase 2)
 - [ ] Phase 2 · [ ] Phase 3
 
 ## 8. Blockers and open items (need people, not code)

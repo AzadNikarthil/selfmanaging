@@ -14,8 +14,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "app.selfmanaging",
-      "usesCleartextTraffic": true
+      "package": "app.selfmanaging"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -27,6 +26,14 @@
         "expo-notifications",
         {
           "color": "#1F4E4A"
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
         }
       ]
     ]
