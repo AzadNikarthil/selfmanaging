@@ -3,13 +3,19 @@ import { formFor, pick, tr, validateValue, type Activity, type Field, type Value
 import Help from "./Help";
 import { useLang } from "./lang";
 
-type Props = { act: Activity; current?: Value; name: string; onSave: (v: Value) => void; onBack: () => void };
+type Props = {
+  act: Activity; entryFor: (day: string) => Value | undefined; today: string; yesterday: string; name: string;
+  onSave: (v: Value, day: string) => void; onBack: () => void;
+};
 
-/** One activity's own screen: its form, prefilled with today's entry if there is one. */
-export default function ActivityScreen({ act, current, name, onSave, onBack }: Props) {
+/** One activity's own screen: its form, prefilled with that day's entry if there is one. Can be filled in for yesterday. */
+export default function ActivityScreen({ act, entryFor, today, yesterday, name, onSave, onBack }: Props) {
   const lang = useLang();
   const form = formFor(act)!;
+  const [day, setDay] = useState(today);
+  const current = entryFor(day);
   const [v, setV] = useState<Value>(() => structuredClone(current ?? {}));
+  function pickDay(d: string) { setDay(d); setV(structuredClone(entryFor(d) ?? {})); setMsg(null); }
   const [msg, setMsg] = useState<string | null>(null);
   const set = (k: string, x: unknown) => setV((cur) => ({ ...cur, [k]: x }));
 
@@ -27,7 +33,7 @@ export default function ActivityScreen({ act, current, name, onSave, onBack }: P
     if (form.fields[0].kind === "checks" && !clean.done) clean.done = [];
     const why = validateValue(act, clean);
     if (why) { setMsg(why); return; }
-    onSave(clean);
+    onSave(clean, day);
   }
 
   return (
@@ -38,9 +44,17 @@ export default function ActivityScreen({ act, current, name, onSave, onBack }: P
       </header>
       {act.id === "no_harm" && <p className="promise">I, {name}, give myself assurance that I will not harm myself, as …</p>}
       {form.intro && <p className="lead">{pick(form.intro, lang)}</p>}
-      {current && <p className="lead">{tr("activity.again", lang)}</p>}
       <form className="form" onSubmit={submit} noValidate>
-        {form.fields.map((f) => <FieldInput key={f.key} f={f} value={v[f.key]} onChange={(x) => set(f.key, x)} />)}
+        <fieldset className="choices">
+          <legend>{tr("activity.when", lang)}</legend>
+          <div className="chips">
+            {[[today, "activity.today"], [yesterday, "activity.yesterday"]].map(([d, k]) => (
+              <button type="button" key={d} className="chip" aria-pressed={day === d} onClick={() => pickDay(d)}>{tr(k as "activity.today", lang)}</button>
+            ))}
+          </div>
+        </fieldset>
+        {current && <p className="lead">{tr("activity.again", lang)}</p>}
+        {form.fields.map((f) => <FieldInput key={`${day}-${f.key}`} f={f} value={v[f.key]} onChange={(x) => set(f.key, x)} />)}
         {msg && <p className="note" role="alert">{msg}</p>}
         <button className="primary">{tr("common.save", lang)}</button>
         <button type="button" className="ghost" onClick={onBack}>{tr("common.back", lang)}</button>

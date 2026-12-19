@@ -84,7 +84,7 @@ export async function accountRoutes(api: FastifyInstance, { pool, rateMax, maile
     const { rows: u } = await pool.query(
       "select id, email, display_name, created_at, adult_confirmed_at, privacy_version, privacy_accepted_at from users where id = $1", [id]);
     if (!u[0]) return err(reply, 401, "unauthorized", "Please sign in again.");
-    const plan = await pool.query("select activity_id, reminders, added_at from plan_items where user_id = $1 order by added_at, activity_id", [id]);
+    const plan = await pool.query("select activity_id, reminders, added_at, every_days, every_hours, repeat_until from plan_items where user_id = $1 order by added_at, activity_id", [id]);
     const logs = await pool.query(`select ${cols} from log_entries where user_id = $1 and deleted_at is null order by day, at, id`, [id]);
     reply.header("content-disposition", `attachment; filename="self-managing-export.json"`);
     return {

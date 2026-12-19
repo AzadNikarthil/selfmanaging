@@ -158,7 +158,21 @@ professional sees only those logs (audit row written) → patient revokes → ac
     yes/no/not sure; the free-text dreams box is gone, the note stays optional.
   - Kind restart: `isReturning` (account ≥ 3 days old, nothing logged in the last 3 days nor today) → Today says
     "Welcome back. Let's start again, gently." Android not E2E-tested for this (needs a clock change); unit + web cover it.
-- [ ] Group 3 feel and habit: small celebrations, templates, interval/every-N-days reminders, pause, log yesterday
+- [x] Group 3 feel and habit, 19 Dec 2026 (shared rules in `packages/content/src/habit.ts`):
+  - Start from a goal (AP-2): 4 ready plans (Sleep better, Look after myself, Move more, Feel calmer) at the top of
+    "Your day, your choice". "Add these" only adds what is missing, never overwrites your own choices or times.
+    **Plan names, contents and default times are placeholders until the psychologist approves them.**
+  - How often (AP-3, SO-1): plan items have `everyDays` 1–7 (counted from addedAt) and an optional `interval`
+    {everyHours 1–6, until} after the first reminder (API v0.5.0, migration 005). A PUT replaces the whole item.
+    On a day off, Today keeps the activity with "A rest day for this one. Next: <weekday>." (it can still be done).
+  - Pause reminders (phone only, like private reminders): Off / 1 day / 3 days / 1 week, file `swa-pause.txt`.
+    While paused, and for every-N-days items, the phone schedules dated alarms 14 days ahead (cap 300), so
+    reminders come back on their own even if the app is not opened.
+  - Fill in yesterday: Today / Yesterday choice on every activity screen; that day's entry is replaced.
+  - Small celebrations (EN-2): a sun-tinted line after a save: first ever (big), everything planned today done (big),
+    otherwise one of three quiet lines; "Noted for yesterday" for yesterday. Never streaks or misses.
+  - Found on the way: the "done" text on done tiles was 3.6:1 contrast (below AA); new token `leafText` (5.8:1).
+  - Not E2E-tested on Android: the rest day (needs a clock change; unit + web cover it), alarms actually ringing.
 - [ ] Group 4 patterns: monthly/calendar view (keep more than 7 days on the phone)
 - [ ] Phase 2 · [ ] Phase 3
 
@@ -250,6 +264,9 @@ whether the self-care check-in (SC-4) is MVP, grounding wording.
 - Debug-build "Cannot connect to Expo CLI" toast (after airplane mode or a relaunch) sits at the bottom and takes
   taps meant for buttons there; Back still works elsewhere, so it looks like an app bug. Scroll buttons to the centre
   (`centerElement: true`) before tapping in such flows.
+- Chrome's `<input type=time>` keeps focus on Tab (it moves between hour and minute): blur the field in tests.
+- Long screens (Choose with ready plans): Maestro's scrollUntilVisible gives up after 20 s; give it 60 s.
+  Maestro `checked` reads accessibilityState.checked only: chips marked `selected` need `selected: true`.
 - Native builds with the emulator stopped leave ~7 GB free even with Chrome open; no need to close Chrome then.
 
 **Working**

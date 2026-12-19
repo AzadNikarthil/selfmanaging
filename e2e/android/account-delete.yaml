@@ -30,6 +30,7 @@ name: Your account - private reminders kept after restart, export, Back, wrong p
 - scrollUntilVisible: { element: { id: "delete-start" } }
 - assertVisible: ".*cannot be undone.*"
 - tapOn: { id: "delete-start" }
+- scrollUntilVisible: { element: { id: "delete-password" }, centerElement: true }
 - tapOn: { id: "delete-password" }
 - inputText: "not-my-password"
 - hideKeyboard

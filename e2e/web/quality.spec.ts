@@ -4,6 +4,31 @@ import { choose, signUp, waterTile } from "./helpers";
 
 /** The screens a user meets, each reached from a fresh account. */
 const screens: [string, (p: Page) => Promise<void>][] = [
+  ["Choose: goals and how often", async (p) => {
+    await signUp(p);
+    await p.getByRole("button", { name: "Choose activities" }).click();
+    await p.getByRole("button", { name: "Add these: Move more" }).click();
+    await expect(p.getByTestId("option-micro_moves").getByLabel("Then again every")).toBeVisible();
+  }],
+  ["Today (celebration, rest day)", async (p) => {
+    await signUp(p);
+    await p.getByRole("button", { name: "Choose activities" }).click();
+    await p.getByRole("button", { name: "Add these: Feel calmer" }).click();
+    await expect(p.getByRole("button", { name: "Added Words for tomorrow", exact: true })).toBeVisible();
+    await p.getByRole("button", { name: "Done" }).click();
+    await p.getByRole("button", { name: "Open Words for tomorrow" }).click();
+    await p.locator("textarea").first().fill("Gently.");
+    await p.getByRole("button", { name: "Save" }).click();
+    await expect(p.getByTestId("celebration")).toBeVisible();
+  }],
+  ["Activity: filling in yesterday", async (p) => {
+    await signUp(p);
+    await p.getByRole("button", { name: "Choose activities" }).click();
+    await p.getByRole("button", { name: "Add Last night's sleep", exact: true }).click();
+    await p.getByRole("button", { name: "Done" }).click();
+    await p.getByRole("button", { name: "Open Last night's sleep" }).click();
+    await p.getByRole("group", { name: "When was this?" }).getByRole("button", { name: "Yesterday" }).click();
+  }],
   ["Welcome", async (p) => { await p.goto("/"); await expect(p.getByRole("heading", { name: "A small space for you" })).toBeVisible(); }],
   ["Today (empty)", async (p) => { await signUp(p); }],
   ["Today (with plan)", async (p) => { await signUp(p); await choose(p, "Water", "How was today?", "My space"); }],

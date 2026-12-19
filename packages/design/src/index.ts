@@ -5,7 +5,9 @@ export const color = {
   kayal: "#1F4E4A", // primary text + actions (backwater teal)
   ink: "#22302E", // body text
   muted: "#5B6B68", // secondary text (AA on mist)
-  leaf: "#5E8C61", // done / progress, never "success!" fireworks
+  leaf: "#5E8C61", // done / progress, never "success!" fireworks (borders, dots, bars: not text)
+  leafText: "#3E6B42", // "done" text on the done-tile tint (AA; leaf itself is only 3.6:1 there)
+  doneBg: "#F3F8F3", // done-tile tint
   dusk: "#8E7CC3", // evening + reflection activities
   sun: "#E8B04B", // small celebrations only
   line: "#D5DEDA",

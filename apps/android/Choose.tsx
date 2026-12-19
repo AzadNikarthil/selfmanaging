@@ -1,32 +1,53 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
-import type { PlanItem } from "@swa/api-client";
-import { catalogue, choosable, isDaily, sections, type Activity, type Section } from "@swa/content";
+import type { PlanItem, PlanOptions } from "@swa/api-client";
+import { catalogue, choosable, isDaily, pick, sections, templateAdds, templates, tr, type Activity, type Section, type Template, type TemplateItem } from "@swa/content";
 import { color, radius, touch } from "@swa/design";
 import Help from "./Help";
 
 type Props = {
   items: PlanItem[];
   remindersOff?: boolean;
-  onSave: (id: string, reminders: string[]) => Promise<boolean>;
+  onSave: (id: string, reminders: string[], opts?: PlanOptions) => Promise<boolean>;
   onRemove: (id: string) => Promise<boolean>;
   onDone: () => void;
 };
 
 // Preset reminder times (pure JS, no native picker). A custom time set on the web is shown as its own chip.
 const presets = ["07:00", "09:00", "13:00", "18:00", "21:00"];
+const untilPresets = ["12:00", "15:00", "18:00", "20:00", "22:00"];
+const FAILED = "That did not save. Check your connection and try again.";
+const title = (id: string) => catalogue.find((x) => x.id === id)?.title.en ?? id;
+const hours = (h: number) => (h === 1 ? tr("choose.hour") : tr("choose.hours", "en", { n: h }));
+const oftenText = (n: number) => (n === 1 ? tr("choose.everyDay") : n === 7 ? tr("choose.weekly") : tr("choose.everyN", "en", { n }));
+function often(i: TemplateItem) {
+  const bits: string[] = [];
+  if (i.reminders?.length) bits.push(`at ${i.reminders[0]}`);
+  if (i.interval) bits.push(`then every ${hours(i.interval.everyHours)} ${tr("choose.until")} ${i.interval.until}`);
+  if ((i.everyDays ?? 1) > 1) bits.push(oftenText(i.everyDays!).toLowerCase());
+  return bits.join(", ");
+}
 
 /** Pick activities for the day, with an optional reminder time each. Every change is saved at once. */
 export default function Choose({ items, remindersOff, onSave, onRemove, onDone }: Props) {
   const [msg, setMsg] = useState<string | null>(null);
+  const [added, setAdded] = useState<string | null>(null);
   const chosen = new Map(items.map((i) => [i.activityId, i]));
   // Android Back returns to Today (there is no navigation stack; without this Back would close the app)
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => { onDone(); return true; });
     return () => sub.remove();
   }, [onDone]);
-  const run = async (p: Promise<boolean>) => setMsg((await p) ? null : "That did not save. Check your connection and try again.");
+  const run = async (p: Promise<boolean>) => setMsg((await p) ? null : FAILED);
+  async function apply(tpl: Template) {
+    setAdded(null);
+    for (const i of templateAdds(tpl, items.map((x) => x.activityId))) {
+      if (!(await onSave(i.activityId, i.reminders ?? [], { everyDays: i.everyDays, interval: i.interval ?? null }))) { setMsg(FAILED); return; }
+    }
+    setMsg(null);
+    setAdded(tpl.id);
+  }
 
   return (
     <View style={{ flex: 1, backgroundColor: color.mist }}>
@@ -43,6 +64,31 @@ export default function Choose({ items, remindersOff, onSave, onRemove, onDone }
               Reminders are turned off in your phone settings, so they will stay quiet. Your times are still saved.
             </Text>
           )}
+          <View style={{ marginTop: 28 }}>
+            <Text style={c.h2} accessibilityRole="header">{tr("choose.goal")}</Text>
+            <Text style={c.hint}>{tr("choose.goalLead")}</Text>
+            <View style={{ gap: 10, marginTop: 12 }}>
+              {templates.map((tpl) => {
+                const left = templateAdds(tpl, items.map((x) => x.activityId));
+                return (
+                  <View key={tpl.id} style={c.tile} testID={`goal-${tpl.id}`}>
+                    <Text style={c.name} accessibilityRole="header">{pick(tpl.goal)}</Text>
+                    <Text style={c.hint}>{pick(tpl.lead)}</Text>
+                    {tpl.items.map((i) => (
+                      <Text key={i.activityId} style={[c.hint, { color: color.ink }]}>• {title(i.activityId)}{often(i) ? <Text style={c.hint}> · {often(i)}</Text> : null}</Text>
+                    ))}
+                    {left.length ? (
+                      <Pressable style={[c.open, { alignSelf: "flex-start", marginTop: 10 }]} onPress={() => apply(tpl)} accessibilityRole="button"
+                        accessibilityLabel={`${tr("choose.goalAdd")}: ${pick(tpl.goal)}`} testID={`goal-add-${tpl.id}`}>
+                        <Text style={c.openText}>{tr("choose.goalAdd")}</Text>
+                      </Pressable>
+                    ) : <Text style={[c.hint, { marginTop: 8 }]} testID={`goal-have-${tpl.id}`}>{tr("choose.goalHave")}</Text>}
+                    {added === tpl.id && <Text style={[c.hint, { marginTop: 6 }]} accessibilityLiveRegion="polite" testID={`goal-added-${tpl.id}`}>{tr("choose.goalAdded")}</Text>}
+                  </View>
+                );
+              })}
+            </View>
+          </View>
           {(Object.keys(sections) as Section[]).map((sec) => {
             const list = catalogue.filter((a) => a.section === sec && !isDaily(a)); // the mood check-in is on Today for everyone
             if (!list.length) return null;
@@ -53,7 +99,7 @@ export default function Choose({ items, remindersOff, onSave, onRemove, onDone }
                   {list.map((a) => (
                     <Option key={a.id} act={a} item={chosen.get(a.id)}
                       onAdd={() => run(onSave(a.id, []))} onRemove={() => run(onRemove(a.id))}
-                      onTime={(t) => run(onSave(a.id, t ? [t] : []))} />
+                      onChange={(reminders, opts) => run(onSave(a.id, reminders, opts))} />
                   ))}
                 </View>
               </View>
@@ -71,12 +117,30 @@ export default function Choose({ items, remindersOff, onSave, onRemove, onDone }
   );
 }
 
-function Option({ act, item, onAdd, onRemove, onTime }: {
-  act: Activity; item?: PlanItem; onAdd: () => void; onRemove: () => void; onTime: (t: string | null) => void;
+function Option({ act, item, onAdd, onRemove, onChange }: {
+  act: Activity; item?: PlanItem; onAdd: () => void; onRemove: () => void; onChange: (reminders: string[], opts: PlanOptions) => void;
 }) {
   const ready = choosable(act);
   const on = !!item;
   const current = item?.reminders[0] ?? null;
+  // the latest settings sent, so two quick taps (how often, then the time) never undo each other; a PUT replaces the item
+  const latest = useRef(item);
+  useEffect(() => { latest.current = item; }, [item]);
+  const update = (p: { reminders?: string[]; everyDays?: number; interval?: PlanItem["interval"] }) => {
+    const cur = latest.current;
+    if (!cur) return;
+    const reminders = p.reminders ?? cur.reminders;
+    let interval = "interval" in p ? p.interval ?? null : reminders.length ? cur.interval : null;
+    if (interval && interval.until <= reminders[0]) interval = null; // a new later start time drops a repeat that would end before it
+    const everyDays = p.everyDays ?? cur.everyDays;
+    latest.current = { ...cur, reminders, everyDays, interval };
+    onChange(reminders, { everyDays, interval });
+  };
+  const onTime = (t: string | null) => update({ reminders: t ? [t] : [] });
+  const days = item && ![1, 2, 3, 7].includes(item.everyDays) ? [1, 2, 3, item.everyDays, 7] : [1, 2, 3, 7];
+  const untils = untilPresets.filter((u) => current && u > current);
+  const iv = item?.interval ?? null;
+  if (iv && !untils.includes(iv.until)) untils.push(iv.until);
   const times = current && !presets.includes(current) ? [...presets, current].sort() : presets;
   return (
     <View style={[c.tile, on && c.tileOn]} testID={`option-${act.id}`}>
@@ -108,6 +172,52 @@ function Option({ act, item, onAdd, onRemove, onTime }: {
               );
             })}
           </View>
+          <Text style={[c.hint, { marginTop: 12 }]}>{tr("choose.often")}</Text>
+          <View style={c.chips} accessibilityRole="radiogroup" accessibilityLabel={tr("choose.often")}>
+            {days.map((n) => {
+              const sel = item!.everyDays === n;
+              return (
+                <Pressable key={n} style={[c.chip, sel && c.chipOn]} onPress={() => !sel && update({ everyDays: n })} accessibilityRole="radio"
+                  accessibilityState={{ checked: sel }} accessibilityLabel={oftenText(n)} testID={`often-${act.id}-${n}`}>
+                  <Text style={[c.chipText, sel && { color: "#fff" }]}>{oftenText(n)}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          {current && (
+            <>
+              <Text style={[c.hint, { marginTop: 12 }]}>{tr("choose.repeat")}</Text>
+              <View style={c.chips} accessibilityRole="radiogroup" accessibilityLabel={tr("choose.repeat")}>
+                {[0, 1, 2, 3, 4].map((h) => {
+                  const sel = (iv?.everyHours ?? 0) === h;
+                  const label = h ? hours(h) : tr("choose.noRepeat");
+                  return (
+                    <Pressable key={h} style={[c.chip, sel && c.chipOn]} accessibilityRole="radio" accessibilityState={{ checked: sel }}
+                      accessibilityLabel={label} testID={`repeat-${act.id}-${h}`}
+                      onPress={() => !sel && update({ interval: h ? { everyHours: h, until: iv?.until ?? untils.at(-1) ?? "23:30" } : null })}>
+                      <Text style={[c.chipText, sel && { color: "#fff" }]}>{label}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              {iv && (
+                <>
+                  <Text style={[c.hint, { marginTop: 12 }]}>{tr("choose.until")}</Text>
+                  <View style={c.chips} accessibilityRole="radiogroup" accessibilityLabel={tr("choose.until")}>
+                    {untils.sort().map((u) => {
+                      const sel = iv.until === u;
+                      return (
+                        <Pressable key={u} style={[c.chip, sel && c.chipOn]} onPress={() => !sel && update({ interval: { everyHours: iv.everyHours, until: u } })}
+                          accessibilityRole="radio" accessibilityState={{ checked: sel }} accessibilityLabel={`until ${u}`} testID={`until-${act.id}-${u}`}>
+                          <Text style={[c.chipText, sel && { color: "#fff" }]}>{u}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </>
+              )}
+            </>
+          )}
         </View>
       )}
     </View>

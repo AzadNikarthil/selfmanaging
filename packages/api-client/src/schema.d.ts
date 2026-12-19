@@ -391,11 +391,24 @@ export interface components {
         ReminderTime: string;
         PlanItemRequest: {
             reminders: components["schemas"]["ReminderTime"][];
+            /**
+             * @description 1 = every day, 2 = every other day … 7 = once a week; counted from addedAt
+             * @default 1
+             */
+            everyDays: number;
+            interval?: components["schemas"]["Interval"];
         };
+        /** @description After the first reminder time, remind again every N hours until this time (exercise snacking, water). Needs a reminder time. */
+        Interval: {
+            everyHours: number;
+            until: components["schemas"]["ReminderTime"];
+        } | null;
         PlanItem: {
             activityId: components["schemas"]["ActivityId"];
             /** @description Sorted */
             reminders: components["schemas"]["ReminderTime"][];
+            everyDays: number;
+            interval: components["schemas"]["Interval"];
             /** Format: date-time */
             addedAt: string;
         };

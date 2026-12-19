@@ -21,6 +21,8 @@ describe("colour contrast (WCAG AA, 4.5:1 for body text)", () => {
     ["kayal on mist", color.kayal, color.mist],
     ["kayal on paper", color.kayal, color.paper],
     ["white on kayal (buttons)", "#FFFFFF", color.kayal],
+    ["done text on the done tile", color.leafText, color.doneBg],
+    ["ink on the celebration tint", color.ink, "#FBF3E2"],
   ])("%s", (_n, fg, bg) => {
     expect(contrast(fg, bg)).toBeGreaterThanOrEqual(4.5);
   });

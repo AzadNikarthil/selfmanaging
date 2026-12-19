@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useReducer, useState } from "react";
-import { describeSync, localDay, planApi, type PlanItem, type User } from "@swa/api-client";
-import { catalogue, isReturning, languages, moodScale, pick, summarize, tr, type Activity, type Lang, type Value } from "@swa/content";
+import { describeSync, localDay, planApi, type PlanItem, type PlanOptions, type User } from "@swa/api-client";
+import { addDays, catalogue, celebration, dueOn, isReturning, languages, moodScale, nextDue, pick, summarize, tr, weekdayName, type Activity, type Celebration, type Lang, type Value } from "@swa/content";
 import { dayTint, partOfDay, type PartOfDay } from "@swa/design";
 import Account from "./Account";
 import ActivityScreen from "./ActivityScreen";
@@ -22,17 +22,17 @@ function useLogs() {
   return logs;
 }
 
-function Counter({ act }: { act: Activity }) {
+function Counter({ act, rest }: { act: Activity; rest: string | null }) {
   const l = useLogs();
   const lang = useLang();
   const goal = Number(act.config?.goal ?? 1);
   const today = l.entries(localDay(), act.id);
   const n = today.reduce((sum, e) => sum + Number(e.value.n ?? 1), 0);
   return (
-    <div className="tile" data-done={n >= goal}>
+    <div className="tile" data-done={n >= goal} data-rest={!!rest} data-testid={`tile-${act.id}`}>
       <div>
         <div className="name">{pick(act.title, lang)}</div>
-        <div className="hint">{n >= goal ? tr("tile.counterDone", lang) : pick(act.hint, lang)}</div>
+        <div className="hint">{n >= goal ? tr("tile.counterDone", lang) : rest && !n ? tr("today.restDay", lang, { day: rest }) : pick(act.hint, lang)}</div>
       </div>
       <div className="count">
         <div className="dots" role="img" aria-label={`${n} of ${goal}`}>
@@ -84,16 +84,18 @@ function lastSevenDays(l: ReturnType<typeof useLogs>) {
   return all;
 }
 
-function Tile({ act, part, onOpen }: { act: Activity; part: PartOfDay; onOpen: () => void }) {
+function Tile({ act, part, rest, onOpen }: { act: Activity; part: PartOfDay; rest: string | null; onOpen: () => void }) {
   const l = useLogs();
   const lang = useLang();
-  if (act.type === "counter") return <Counter act={act} />;
+  if (act.type === "counter") return <Counter act={act} rest={rest} />;
   const today = l.entries(localDay(), act.id).at(-1);
+  // an every-N-days activity on a day off: still there (it can be done anyway), with a calm "next" day
+  const hint = today ? summarize(act, today.value) : rest ? tr("today.restDay", lang, { day: rest }) : pick(act.hint, lang);
   return (
-    <div className={`tile ${part === "evening" ? "evening" : ""}`} data-done={!!today}>
+    <div className={`tile ${part === "evening" ? "evening" : ""}`} data-done={!!today} data-rest={!!rest} data-testid={`tile-${act.id}`}>
       <div>
         <div className="name">{pick(act.title, lang)}</div>
-        <div className="hint">{today ? summarize(act, today.value) : pick(act.hint, lang)}</div>
+        <div className="hint">{hint}</div>
       </div>
       <button className="open" aria-label={`Open ${pick(act.title, lang)}`} onClick={onOpen}>{tr("tile.open", lang)}</button>
     </div>
@@ -119,7 +121,8 @@ export default function App() {
 function Signed({ user }: { user: User }) {
   const [items, setItems] = useState<PlanItem[] | null | undefined>(undefined); // null = could not load
   const [screen, setScreenRaw] = useState<Screen>({ name: "today" });
-  const go = (x: Screen) => { setScreenRaw(x); window.scrollTo(0, 0); };
+  const [cheer, setCheer] = useState<Celebration | null>(null);
+  const go = (x: Screen, c: Celebration | null = null) => { setScreenRaw(x); setCheer(c); window.scrollTo(0, 0); };
   useEffect(() => {
     plans.load().then(setItems);
     void logs.init(user.id);
@@ -133,8 +136,8 @@ function Signed({ user }: { user: User }) {
   }, [user.id]);
   if (items === undefined) return null;
 
-  async function save(id: string, reminders: string[]) {
-    const r = await plans.save(id, reminders);
+  async function save(id: string, reminders: string[], opts?: PlanOptions) {
+    const r = await plans.save(id, reminders, opts);
     if (r) setItems((cur) => {
       const next = [...(cur ?? []).filter((i) => i.activityId !== id), r].sort((a, b) => a.addedAt.localeCompare(b.addedAt));
       void plans.remember(next);
@@ -151,11 +154,13 @@ function Signed({ user }: { user: User }) {
     });
     return ok;
   }
-  // today's entry for an activity is replaced, not added to (one reflection a day, one sleep log a night)
-  function saveEntry(act: Activity, value: Value) {
-    for (const old of logs.entries(localDay(), act.id)) logs.remove(old.id);
-    logs.add(act.id, value);
-    go({ name: "today" });
+  // that day's entry for an activity is replaced, not added to (one reflection a day, one sleep log a night)
+  function saveEntry(act: Activity, value: Value, day: string) {
+    for (const old of logs.entries(day, act.id)) logs.remove(old.id);
+    logs.add(act.id, value, day);
+    const t = localDay();
+    const due = (items ?? []).filter((i) => dueOn(i, t)).map((i) => i.activityId);
+    go({ name: "today" }, celebration(lastSevenDays(logs), { activityId: act.id, day }, due, t));
   }
   const today = () => go({ name: "today" });
   if (screen.name === "choose") return <Choose items={items ?? []} onSave={save} onRemove={remove} onDone={today} />;
@@ -163,14 +168,15 @@ function Signed({ user }: { user: User }) {
     return <Account onBack={today} onDeleted={async () => { await logs.signOut(); await plans.forget(); }} />;
   if (screen.name === "week") return <Week logs={logs} onBack={today} />;
   if (screen.name === "activity")
-    return <ActivityScreen act={screen.act} current={logs.entries(localDay(), screen.act.id).at(-1)?.value} name={user.displayName ?? "me"}
-      onSave={(v) => saveEntry(screen.act, v)} onBack={today} />;
-  return <Today user={user} items={items} onChoose={() => go({ name: "choose" })} onWeek={() => go({ name: "week" })}
+    return <ActivityScreen act={screen.act} entryFor={(d) => logs.entries(d, screen.act.id).at(-1)?.value}
+      today={localDay()} yesterday={addDays(localDay(), -1)} name={user.displayName ?? "me"}
+      onSave={(v, d) => saveEntry(screen.act, v, d)} onBack={today} />;
+  return <Today user={user} items={items} cheer={cheer} onChoose={() => go({ name: "choose" })} onWeek={() => go({ name: "week" })}
     onAccount={() => go({ name: "account" })} onOpen={(act) => go({ name: "activity", act })} />;
 }
 
-function Today({ user, items, onChoose, onWeek, onAccount, onOpen }: {
-  user: User; items: PlanItem[] | null; onChoose: () => void; onWeek: () => void; onAccount: () => void; onOpen: (a: Activity) => void;
+function Today({ user, items, cheer, onChoose, onWeek, onAccount, onOpen }: {
+  user: User; items: PlanItem[] | null; cheer: Celebration | null; onChoose: () => void; onWeek: () => void; onAccount: () => void; onOpen: (a: Activity) => void;
 }) {
   const now = partOfDay();
   const lang = useLang();
@@ -187,6 +193,11 @@ function Today({ user, items, onChoose, onWeek, onAccount, onOpen }: {
       .filter((g) => g.items.length);
   }, [now, items]);
 
+  const day = localDay();
+  const restDay = (id: string) => {
+    const it = items?.find((i) => i.activityId === id);
+    return it && !dueOn(it, day) ? weekdayName(nextDue(it, day)) : null;
+  };
   const tint = dayTint[now];
   return (
     <main className="app">
@@ -194,11 +205,16 @@ function Today({ user, items, onChoose, onWeek, onAccount, onOpen }: {
         <h1>{tr(`greet.${now}`, lang)}</h1>
         <p data-testid="today-lead">{returning ? tr("today.welcomeBack", lang) : tr("today.lead", lang)}</p>
       </header>
+      {cheer && (
+        <p className="cheer" data-big={cheer.big} role="status" data-testid="celebration">
+          <span aria-hidden="true">{cheer.big ? "🌟" : "✨"}</span> {cheer.text}
+        </p>
+      )}
       <MoodCard />
       {plan.map((g) => (
         <section className="part" key={g.part} aria-labelledby={`h-${g.part}`}>
           <h2 id={`h-${g.part}`}>{tr(`part.${g.part}`, lang)}</h2>
-          <div className="tiles">{g.items.map((x) => <Tile key={x.id} act={x} part={g.part} onOpen={() => onOpen(x)} />)}</div>
+          <div className="tiles">{g.items.map((x) => <Tile key={x.id} act={x} part={g.part} rest={restDay(x.id)} onOpen={() => onOpen(x)} />)}</div>
         </section>
       ))}
       {items === null && <p className="note" role="alert" style={{ marginTop: 24 }}>{tr("today.loadFailed", lang)}</p>}

@@ -1,11 +1,11 @@
 import * as Notifications from "expo-notifications";
 import { AndroidImportance } from "expo-notifications";
 import type { PlanItem } from "@swa/api-client";
-import { catalogue, tr } from "@swa/content";
-import { getDiscreet } from "./settings";
+import { catalogue, reminderSchedule, tr } from "@swa/content";
+import { getDiscreet, getPausedUntil } from "./settings";
 
 /**
- * Local daily reminders from the plan's reminder times. The plan on the server is the source of truth:
+ * Local reminders from the plan's reminder times (daily, every N days, every N hours; paused on request). The plan on the server is the source of truth:
  * every sync cancels what is scheduled on the phone and schedules the plan again (cheap, a handful of alarms).
  * Timing is best effort (no exact-alarm permission): Android may deliver a few minutes late, which suits a nudge.
  */
@@ -38,23 +38,26 @@ export async function askPermission(): Promise<Permission> {
   return (await Notifications.requestPermissionsAsync()).status as Permission;
 }
 
-/** Make the phone's scheduled reminders match the plan. Returns how many are scheduled. */
+/**
+ * Make the phone's scheduled reminders match the plan: daily alarms for every-day activities, dated ones for
+ * every-N-days activities and while paused (shared rules: reminderSchedule in @swa/content). Returns how many.
+ */
 export async function syncReminders(items: PlanItem[]): Promise<number> {
   await Notifications.cancelAllScheduledNotificationsAsync();
   if ((await permission()) !== "granted") return 0;
   await ensureChannel();
   const discreet = getDiscreet(); // lock-screen text never names the activity when on (the default)
-  for (const item of items) {
-    const act = catalogue.find((a) => a.id === item.activityId);
+  for (const a of reminderSchedule(items, new Date(), getPausedUntil())) {
+    const act = catalogue.find((x) => x.id === a.activityId);
     if (!act) continue;
-    for (const t of item.reminders) {
-      const [hour, minute] = t.split(":").map(Number);
-      await Notifications.scheduleNotificationAsync({
-        identifier: `${act.id}@${t}`,
-        content: { title: discreet ? tr("reminder.discreetTitle") : act.title.en, body: tr("reminder.body"), data: { activityId: act.id } },
-        trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour, minute, channelId: CHANNEL },
-      });
-    }
+    const [y, m, d] = (a.day ?? "").split("-").map(Number);
+    await Notifications.scheduleNotificationAsync({
+      identifier: a.id,
+      content: { title: discreet ? tr("reminder.discreetTitle") : act.title.en, body: tr("reminder.body"), data: { activityId: act.id } },
+      trigger: a.day
+        ? { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(y, m - 1, d, a.hour, a.minute), channelId: CHANNEL }
+        : { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: a.hour, minute: a.minute, channelId: CHANNEL },
+    });
   }
   return (await Notifications.getAllScheduledNotificationsAsync()).length;
 }

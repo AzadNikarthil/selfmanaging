@@ -55,6 +55,16 @@ beforeEach(async () => {
 });
 
 describe("adding and removing", () => {
+  it("an entry for yesterday counts for yesterday, not today, and syncs like any other", async () => {
+    const d = new Date(); d.setDate(d.getDate() - 1);
+    const yesterday = localDay(d);
+    logs.add("sleep_log", { bed: "23:00", woke: "06:30" }, yesterday);
+    expect(logs.entries(day(), "sleep_log")).toHaveLength(0);
+    expect(logs.entries(yesterday, "sleep_log")).toHaveLength(1);
+    await logs.sync();
+    expect([...server.stored.values()][0].day).toBe(yesterday);
+  });
+
   it("shows an entry at once, keeps it locally, then saves it to the server", async () => {
     logs.add("water", { n: 1 });
     expect(logs.entries(day(), "water")).toHaveLength(1);

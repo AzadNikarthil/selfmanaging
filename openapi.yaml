@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Self Managing App API
-  version: 0.4.0
+  version: 0.5.0
 servers:
   - url: /api/v1
 paths:
@@ -450,12 +450,24 @@ components:
       required: [reminders]
       properties:
         reminders: { type: array, maxItems: 12, uniqueItems: true, items: { $ref: "#/components/schemas/ReminderTime" } }
+        everyDays: { type: integer, minimum: 1, maximum: 7, default: 1, description: "1 = every day, 2 = every other day … 7 = once a week; counted from addedAt" }
+        interval: { $ref: "#/components/schemas/Interval" }
+    Interval:
+      type: [object, "null"]
+      additionalProperties: false
+      required: [everyHours, until]
+      description: "After the first reminder time, remind again every N hours until this time (exercise snacking, water). Needs a reminder time."
+      properties:
+        everyHours: { type: integer, minimum: 1, maximum: 6 }
+        until: { $ref: "#/components/schemas/ReminderTime" }
     PlanItem:
       type: object
-      required: [activityId, reminders, addedAt]
+      required: [activityId, reminders, everyDays, interval, addedAt]
       properties:
         activityId: { $ref: "#/components/schemas/ActivityId" }
         reminders: { type: array, items: { $ref: "#/components/schemas/ReminderTime" }, description: "Sorted" }
+        everyDays: { type: integer, minimum: 1, maximum: 7 }
+        interval: { $ref: "#/components/schemas/Interval" }
         addedAt: { type: string, format: date-time }
     Plan:
       type: object

@@ -3,6 +3,8 @@ import type { Auth } from "./auth";
 import type { LogStorage } from "./logs";
 
 export type PlanItem = components["schemas"]["PlanItem"];
+/** How often: every N days (1 = daily) and an optional repeat every N hours after the first reminder. */
+export type PlanOptions = { everyDays?: number; interval?: PlanItem["interval"] };
 
 /**
  * Plan calls shared by web and Android. Each returns null when the server could not be reached or refused.
@@ -25,8 +27,10 @@ export function planApi(auth: Auth, cache?: LogStorage) {
     },
     /** Keep the cache in step after a change made through save/remove. */
     remember,
-    save: (id: string, reminders: string[]) =>
-      safe(auth.api.PUT("/me/plan/activities/{id}", { params: { path: { id } }, body: { reminders } })),
+    /** Replaces the whole item: pass the current options again when only the time changes. */
+    save: (id: string, reminders: string[], opts: PlanOptions = {}) =>
+      safe(auth.api.PUT("/me/plan/activities/{id}", {
+        params: { path: { id } }, body: { reminders, everyDays: opts.everyDays ?? 1, interval: opts.interval ?? null } })),
     remove: async (id: string) =>
       (await safe(auth.api.DELETE("/me/plan/activities/{id}", { params: { path: { id } } }))) !== null,
     /** On sign-out. */

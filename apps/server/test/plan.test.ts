@@ -124,3 +124,71 @@ describe("the daily mood check-in", () => {
     expectMatchesSpec("/me/plan/activities/{id}", "put", 409, res.json());
   });
 });
+
+describe("how often (every N days, every N hours)", () => {
+  const P = "/me/plan/activities";
+  it("defaults to every day with no repeat, and says so", async () => {
+    const h = await signUp();
+    const res = await call("PUT", `${P}/water`, h, { reminders: ["09:00"] });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ everyDays: 1, interval: null });
+    expectMatchesSpec("/me/plan/activities/{id}", "put", 200, res.json());
+  });
+
+  it("saves every 2 days and a repeat every 2 hours, returns them in the plan and the export", async () => {
+    const h = await signUp();
+    await call("PUT", `${P}/exercise`, h, { reminders: ["07:00"], everyDays: 2 });
+    const res = await call("PUT", `${P}/micro_moves`, h, { reminders: ["10:00"], interval: { everyHours: 2, until: "18:00" } });
+    expect(res.json()).toMatchObject({ everyDays: 1, interval: { everyHours: 2, until: "18:00" } });
+    const plan = await call("GET", "/me/plan", h);
+    expectMatchesSpec("/me/plan", "get", 200, plan.json());
+    expect(plan.json().items).toEqual([
+      expect.objectContaining({ activityId: "exercise", everyDays: 2, interval: null }),
+      expect.objectContaining({ activityId: "micro_moves", everyDays: 1, interval: { everyHours: 2, until: "18:00" } }),
+    ]);
+    const exp = await call("GET", "/me/export", h);
+    expect(exp.json().plan).toEqual(plan.json().items);
+  });
+
+  it("a PUT replaces the whole item: leaving the options out sets them back (and keeps addedAt)", async () => {
+    const h = await signUp();
+    const first = await call("PUT", `${P}/water`, h, { reminders: ["09:00"], everyDays: 3, interval: { everyHours: 1, until: "12:00" } });
+    const again = await call("PUT", `${P}/water`, h, { reminders: ["09:00"] });
+    expect(again.json()).toMatchObject({ everyDays: 1, interval: null, addedAt: first.json().addedAt });
+    const off = await call("PUT", `${P}/water`, h, { reminders: ["09:00"], everyDays: 7, interval: null });
+    expect(off.json()).toMatchObject({ everyDays: 7, interval: null });
+  });
+
+  it("a repeat needs a first reminder time and must end after it", async () => {
+    const h = await signUp();
+    const none = await call("PUT", `${P}/water`, h, { reminders: [], interval: { everyHours: 2, until: "18:00" } });
+    expect(none.statusCode).toBe(400);
+    expect(none.json().error).toBe("bad_request");
+    const early = await call("PUT", `${P}/water`, h, { reminders: ["18:00"], interval: { everyHours: 2, until: "09:00" } });
+    expect(early.statusCode).toBe(400);
+    expect(early.json().message).toMatch(/end after/);
+    // later reminder times do not matter, only the first one (sorted)
+    const ok = await call("PUT", `${P}/water`, h, { reminders: ["20:00", "08:00"], interval: { everyHours: 2, until: "12:00" } });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json().reminders).toEqual(["08:00", "20:00"]);
+  });
+
+  it("rejects out-of-range values (contract)", async () => {
+    const h = await signUp();
+    for (const body of [
+      { reminders: [], everyDays: 0 }, { reminders: [], everyDays: 8 }, { reminders: [], everyDays: 1.5 },
+      { reminders: ["09:00"], interval: { everyHours: 0, until: "12:00" } }, { reminders: ["09:00"], interval: { everyHours: 7, until: "23:00" } },
+      { reminders: ["09:00"], interval: { everyHours: 2 } }, { reminders: ["09:00"], interval: { everyHours: 2, until: "25:00" } },
+      { reminders: ["09:00"], interval: { everyHours: 2, until: "12:00", extra: 1 } },
+    ]) {
+      const res = await call("PUT", `${P}/water`, h, body);
+      expect(res.statusCode, JSON.stringify(body)).toBe(400);
+    }
+  });
+
+  it("another user's options never leak", async () => {
+    const a = await signUp(); const b = await signUp();
+    await call("PUT", `${P}/exercise`, a, { reminders: ["07:00"], everyDays: 2 });
+    expect((await call("GET", "/me/plan", b)).json().items).toEqual([]);
+  });
+});

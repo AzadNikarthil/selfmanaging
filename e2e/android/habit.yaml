@@ -1,0 +1,100 @@
+appId: app.selfmanaging
+name: Feel and habit - start from a goal, how often and repeats, fill in yesterday, small celebrations, pause reminders
+---
+- runFlow: subflows/signup.yaml
+# start from a goal: adds its activities with their reminders and repeats
+- tapOn: { id: "open-choose" }
+- scrollUntilVisible: { element: { id: "goal-add-move" }, centerElement: true, timeout: 60000 }
+- tapOn: { id: "goal-add-move" }
+- extendedWaitUntil: { visible: { id: "goal-added-move" }, timeout: 15000 }
+- assertVisible: { id: "goal-have-move" }
+- scrollUntilVisible: { element: { id: "goal-add-sleep" }, direction: UP, centerElement: true, timeout: 60000 }
+- tapOn: { id: "goal-add-sleep" }
+- extendedWaitUntil: { visible: { id: "goal-added-sleep" }, timeout: 15000 }
+- scrollUntilVisible: { element: { id: "until-micro_moves-18:00" }, centerElement: true, timeout: 60000 }
+- assertVisible: { id: "repeat-micro_moves-2", checked: true }
+- assertVisible: { id: "until-micro_moves-18:00", checked: true }
+# change the repeat end, then how often + time on Exercise in quick succession: neither undoes the other
+- tapOn: { id: "until-micro_moves-15:00" }
+- assertVisible: { id: "until-micro_moves-15:00", checked: true }
+- scrollUntilVisible: { element: { id: "often-exercise-7" }, centerElement: true, timeout: 60000 }
+- assertVisible: { id: "often-exercise-2", checked: true }
+- tapOn: { id: "often-exercise-7" }
+- tapOn: { id: "time-exercise-09:00" }
+- assertVisible: { id: "often-exercise-7", checked: true }
+- assertVisible: { id: "time-exercise-09:00", selected: true }
+- scrollUntilVisible: { element: { id: "choose-done" }, timeout: 60000 }
+- tapOn: { id: "choose-done" }
+# kept on the account: reload the plan after a restart
+- stopApp
+- launchApp
+- extendedWaitUntil: { visible: { id: "mood-card" }, timeout: 30000 }
+- scrollUntilVisible: { element: { id: "reminder-status" }, centerElement: true, timeout: 60000 }
+- assertVisible: { id: "reminder-status", text: ".*gentle reminders set on this phone" }
+- scrollUntilVisible: { element: { id: "open-choose" }, direction: UP, centerElement: true, timeout: 60000 }
+- tapOn: { id: "open-choose" }
+- scrollUntilVisible: { element: { id: "often-exercise-7" }, timeout: 60000, speed: 70 }
+- assertVisible: { id: "often-exercise-7", checked: true }
+- assertVisible: { id: "time-exercise-09:00", selected: true }
+- scrollUntilVisible: { element: { id: "until-micro_moves-15:00" }, direction: UP, timeout: 60000 }
+- assertVisible: { id: "until-micro_moves-15:00", checked: true }
+- back
+# fill in last night's sleep for yesterday: counts for yesterday, not today
+- scrollUntilVisible: { element: { id: "open-sleep_log" }, centerElement: true, timeout: 60000 }
+- tapOn: { id: "open-sleep_log" }
+- extendedWaitUntil: { visible: { id: "day-today" }, timeout: 10000 }
+- assertVisible: { id: "day-today", checked: true }
+- tapOn: { id: "day-yesterday" }
+- assertVisible: { id: "day-yesterday", checked: true }
+- tapOn: { id: "field-bed" }
+- inputText: "23:00"
+- tapOn: { id: "field-woke" }
+- inputText: "06:30"
+- hideKeyboard
+- scrollUntilVisible: { element: { id: "save-activity" }, centerElement: true, timeout: 60000 }
+- waitForAnimationToEnd
+- tapOn: { id: "save-activity" }
+- extendedWaitUntil: { visible: { id: "celebration" }, timeout: 10000 }
+- assertVisible: { id: "celebration", text: ".*Noted for yesterday.*" }
+- scrollUntilVisible: { element: { id: "summary-sleep_log" }, centerElement: true, timeout: 60000 }
+- assertNotVisible: { id: "summary-sleep_log", text: ".*of sleep.*" }
+- tapOn: { id: "open-sleep_log" }
+- extendedWaitUntil: { visible: { id: "day-yesterday" }, timeout: 10000 }
+- assertNotVisible: { id: "field-bed", text: "23:00" }
+- tapOn: { id: "day-yesterday" }
+- assertVisible: { id: "field-bed", text: "23:00" }
+- back
+# a small celebration after a save today
+- scrollUntilVisible: { element: { id: "open-sleep_hygiene" }, centerElement: true, timeout: 60000 }
+- tapOn: { id: "open-sleep_hygiene" }
+- extendedWaitUntil: { visible: { id: "check-0" }, timeout: 10000 }
+- tapOn: { id: "check-0" }
+- scrollUntilVisible: { element: { id: "save-activity" }, centerElement: true, timeout: 60000 }
+- waitForAnimationToEnd
+- tapOn: { id: "save-activity" }
+- extendedWaitUntil: { visible: { id: "celebration" }, timeout: 10000 }
+- assertVisible: { id: "celebration", text: ".*Done. Well done for showing up.*" }
+# pause reminders: a phone setting, kept after a restart, comes back on its own
+- scrollUntilVisible: { element: { id: "open-account" }, centerElement: true, timeout: 60000 }
+- tapOn: { id: "open-account" }
+- scrollUntilVisible: { element: { id: "pause-3" }, centerElement: true, timeout: 60000 }
+- assertVisible: { id: "pause-0", checked: true }
+- tapOn: { id: "pause-3" }
+- assertVisible: { id: "pause-3", checked: true }
+- assertVisible: { id: "pause-status", text: "Paused until the end of .*They come back on their own." }
+- back
+- scrollUntilVisible: { element: { id: "reminder-status" }, centerElement: true, timeout: 60000 }
+- assertVisible: { id: "reminder-status", text: "Paused until the end of .*" }
+- stopApp
+- launchApp
+- extendedWaitUntil: { visible: { id: "mood-card" }, timeout: 30000 }
+- scrollUntilVisible: { element: { id: "open-account" }, centerElement: true, timeout: 60000 }
+- tapOn: { id: "open-account" }
+- scrollUntilVisible: { element: { id: "pause-3" }, centerElement: true, timeout: 60000 }
+- assertVisible: { id: "pause-3", checked: true }
+- tapOn: { id: "pause-0" }
+- assertVisible: { id: "pause-0", checked: true }
+- assertNotVisible: { id: "pause-status" }
+- back
+- scrollUntilVisible: { element: { id: "reminder-status" }, centerElement: true, timeout: 60000 }
+- assertVisible: { id: "reminder-status", text: ".*gentle reminders set on this phone" }

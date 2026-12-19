@@ -247,3 +247,20 @@ describe("plan cache", () => {
     expect(await plans.save("water", [])).toBeNull();
   });
 });
+
+describe("plan options (how often)", () => {
+  it("sends every-day / no-repeat by default and the chosen options when given", async () => {
+    const auth = createAuth(BASE, memStore(session(1)));
+    await auth.init();
+    const sent: unknown[] = [];
+    routes["PUT /api/v1/me/plan/activities/water"] = async (req) => { const b = await req.json(); sent.push(b); return json(200, { activityId: "water", addedAt: "2026-12-19T00:00:00Z", ...b }); };
+    const plans = planApi(auth);
+    await plans.save("water", ["09:00"]);
+    const saved = await plans.save("water", ["09:00"], { everyDays: 2, interval: { everyHours: 2, until: "15:00" } });
+    expect(sent).toEqual([
+      { reminders: ["09:00"], everyDays: 1, interval: null },
+      { reminders: ["09:00"], everyDays: 2, interval: { everyHours: 2, until: "15:00" } },
+    ]);
+    expect(saved).toMatchObject({ everyDays: 2, interval: { everyHours: 2, until: "15:00" } });
+  });
+});

@@ -5,24 +5,26 @@ name: Choose activities with a reminder; the reminder is scheduled; the plan com
 - assertVisible: "Nothing chosen yet. When you are ready, pick one or two small things."
 - tapOn: { id: "open-choose" }
 - assertVisible: "Your day, your choice"
+- scrollUntilVisible: { element: { id: "choose-water" }, timeout: 60000, centerElement: true }
 - tapOn: { id: "choose-water" }
 - extendedWaitUntil:
     visible: { id: "time-water-09:00" }
     timeout: 10000
+- scrollUntilVisible: { element: { id: "time-water-09:00" }, centerElement: true }
 - tapOn: { id: "time-water-09:00" }
 - assertVisible:
     id: "time-water-09:00"
     selected: true
 # not yet usable: shown as Coming soon, no Add button; hidden ones not listed
-- scrollUntilVisible: { element: { id: "option-safety_net" } }
+- scrollUntilVisible: { element: { id: "option-safety_net" }, timeout: 60000 }
 - assertVisible: "Coming soon"
 - assertNotVisible: { id: "choose-safety_net" }
-- scrollUntilVisible: { element: { id: "choose-reflection" } }
+- scrollUntilVisible: { element: { id: "choose-reflection" }, timeout: 60000 }
 - tapOn: { id: "choose-reflection" }
 - extendedWaitUntil:
     visible: { id: "remove-reflection" }
     timeout: 10000
-- scrollUntilVisible: { element: { id: "choose-boundaries" } }
+- scrollUntilVisible: { element: { id: "choose-boundaries" }, timeout: 60000 }
 - assertNotVisible: { id: "option-thermometer" }
 - tapOn: { id: "choose-done" }
 - assertVisible: { id: "tile-water" }
@@ -37,9 +39,11 @@ name: Choose activities with a reminder; the reminder is scheduled; the plan com
 - assertVisible: { id: "tile-water" }
 - assertVisible: "1 gentle reminder set on this phone"
 - tapOn: { id: "open-choose" }
+- scrollUntilVisible: { element: { id: "time-water-09:00" }, timeout: 60000, centerElement: true }
 - assertVisible:
     id: "time-water-09:00"
     selected: true
+- scrollUntilVisible: { element: { id: "remove-water" }, direction: UP, centerElement: true }
 - tapOn: { id: "remove-water" }
 - extendedWaitUntil:
     visible: { id: "choose-water" }

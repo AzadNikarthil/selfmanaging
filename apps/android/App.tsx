@@ -4,8 +4,8 @@ import { StatusBar } from "expo-status-bar";
 import { useFonts } from "expo-font";
 import { BalooChettan2_500Medium, BalooChettan2_700Bold } from "@expo-google-fonts/baloo-chettan-2";
 import { AtkinsonHyperlegible_400Regular, AtkinsonHyperlegible_700Bold } from "@expo-google-fonts/atkinson-hyperlegible";
-import { describeSync, localDay, planApi, type PlanItem, type User } from "@swa/api-client";
-import { catalogue, languages, pick, summarize, tr, type Activity, type Lang, type Value, isReturning, moodScale } from "@swa/content";
+import { describeSync, localDay, planApi, type PlanItem, type PlanOptions, type User } from "@swa/api-client";
+import { addDays, catalogue, celebration, dueOn, languages, nextDue, pick, summarize, tr, weekdayName, type Activity, type Celebration, type Lang, type Value, isReturning, moodScale } from "@swa/content";
 import { color, dayTint, partOfDay, radius, touch, type PartOfDay } from "@swa/design";
 
 import Account from "./Account";
@@ -15,7 +15,7 @@ import { setLang, useLang } from "./lang";
 import Week from "./Week";
 import { auth, logs, planCache } from "./auth";
 import Choose from "./Choose";
-import { useDiscreet } from "./settings";
+import { useDiscreet, usePausedUntil } from "./settings";
 import { askPermission, clearReminders, permission, syncReminders, type Permission } from "./reminders";
 import Welcome from "./Welcome";
 
@@ -31,7 +31,7 @@ function useLogs() {
   return logs;
 }
 
-function Counter({ act }: { act: Activity }) {
+function Counter({ act, rest }: { act: Activity; rest: string | null }) {
   const l = useLogs();
   const lang = useLang();
   const goal = Number(act.config?.goal ?? 1);
@@ -43,7 +43,7 @@ function Counter({ act }: { act: Activity }) {
     <View style={[s.tile, done && s.tileDone]} testID={`tile-${act.id}`}>
       <View style={s.tileText}>
         <Text style={s.name}>{pick(act.title, lang)}</Text>
-        <Text style={s.hint}>{done ? tr("tile.counterDone", lang) : pick(act.hint, lang)}</Text>
+        <Text style={s.hint} testID={`summary-${act.id}`}>{done ? tr("tile.counterDone", lang) : rest && !n ? tr("today.restDay", lang, { day: rest }) : pick(act.hint, lang)}</Text>
         <View style={[s.dots, { marginTop: 8 }]} accessibilityLabel={`${n} of ${goal}`} testID={`count-${act.id}`}>
           {Array.from({ length: Math.max(goal, n) }, (_, i) => <View key={i} style={[s.dot, i < n && s.dotOn]} />)}
         </View>
@@ -104,16 +104,16 @@ function lastSevenDays(l: ReturnType<typeof useLogs>) {
   return all;
 }
 
-function Tile({ act, part, onOpen }: { act: Activity; part: PartOfDay; onOpen: () => void }) {
+function Tile({ act, part, rest, onOpen }: { act: Activity; part: PartOfDay; rest: string | null; onOpen: () => void }) {
   const l = useLogs();
   const lang = useLang();
-  if (act.type === "counter") return <Counter act={act} />;
+  if (act.type === "counter") return <Counter act={act} rest={rest} />;
   const today = l.entries(localDay(), act.id).at(-1);
   return (
     <View style={[s.tile, part === "evening" && s.tileEvening, !!today && s.tileDone]} testID={`tile-${act.id}`}>
       <View style={s.tileText}>
         <Text style={s.name}>{pick(act.title, lang)}</Text>
-        <Text style={[s.hint, !!today && s.hintDone]} testID={`summary-${act.id}`}>{today ? summarize(act, today.value) : pick(act.hint, lang)}</Text>
+        <Text style={[s.hint, !!today && s.hintDone]} testID={`summary-${act.id}`}>{today ? summarize(act, today.value) : rest ? tr("today.restDay", lang, { day: rest }) : pick(act.hint, lang)}</Text>
       </View>
       <Pressable style={s.open} onPress={onOpen} accessibilityRole="button" accessibilityLabel={`Open ${pick(act.title, lang)}`} testID={`open-${act.id}`}>
         <Text style={s.openText}>{tr("tile.open", lang)}</Text>
@@ -142,10 +142,13 @@ export default function App() {
 /** Signed-in shell: loads the plan once and switches between Today and Choose. */
 function Signed({ user }: { user: User }) {
   const [items, setItems] = useState<PlanItem[] | null | undefined>(undefined); // null = could not load
-  const [screen, go] = useState<Screen>({ name: "today" });
+  const [screen, setScreen] = useState<Screen>({ name: "today" });
+  const [cheer, setCheer] = useState<Celebration | null>(null);
+  const go = (x: Screen, c: Celebration | null = null) => { setScreen(x); setCheer(c); };
   const [perm, setPerm] = useState<Permission | null>(null);
   const [scheduled, setScheduled] = useState<number | null>(null);
   const discreet = useDiscreet();
+  const pausedUntil = usePausedUntil();
   useEffect(() => { plans.load().then(setItems); permission().then(setPerm).catch(() => setPerm("denied")); }, []);
   // logs: load the local copy, then send waiting entries when the app comes back and every 20 s while any wait
   useEffect(() => {
@@ -157,12 +160,12 @@ function Signed({ user }: { user: User }) {
   // keep the phone's alarms in step with the plan (also after a change made on the web)
   useEffect(() => {
     if (items) syncReminders(items).then(setScheduled).catch(() => setScheduled(0));
-  }, [items, perm, discreet]);
+  }, [items, perm, discreet, pausedUntil]);
   if (items === undefined) return <View style={{ flex: 1, backgroundColor: color.mist }} />;
 
-  async function save(id: string, reminders: string[]) {
+  async function save(id: string, reminders: string[], opts?: PlanOptions) {
     if (reminders.length && perm !== "granted") setPerm(await askPermission().catch(() => "denied" as const));
-    const r = await plans.save(id, reminders);
+    const r = await plans.save(id, reminders, opts);
     if (r) setItems((cur) => {
       const next = [...(cur ?? []).filter((i) => i.activityId !== id), r].sort((a, b) => a.addedAt.localeCompare(b.addedAt));
       void plans.remember(next);
@@ -180,11 +183,13 @@ function Signed({ user }: { user: User }) {
     return ok;
   }
   const remindersOff = perm === "denied" && !!items?.some((i) => i.reminders.length);
-  // today's entry for an activity is replaced, not added to (one reflection a day, one sleep log a night)
-  function saveEntry(act: Activity, value: Value) {
-    for (const old of logs.entries(localDay(), act.id)) logs.remove(old.id);
-    logs.add(act.id, value);
-    go({ name: "today" });
+  // that day's entry for an activity is replaced, not added to (one reflection a day, one sleep log a night)
+  function saveEntry(act: Activity, value: Value, day: string) {
+    for (const old of logs.entries(day, act.id)) logs.remove(old.id);
+    logs.add(act.id, value, day);
+    const t = localDay();
+    const due = (items ?? []).filter((i) => dueOn(i, t)).map((i) => i.activityId);
+    go({ name: "today" }, celebration(lastSevenDays(logs), { activityId: act.id, day }, due, t));
   }
   const today = () => go({ name: "today" });
   if (screen.name === "choose") return <Choose items={items ?? []} remindersOff={remindersOff} onSave={save} onRemove={remove} onDone={today} />;
@@ -192,14 +197,15 @@ function Signed({ user }: { user: User }) {
     return <Account onBack={today} onDeleted={async () => { await logs.signOut(); await plans.forget(); }} />;
   if (screen.name === "week") return <Week logs={logs} onBack={today} />;
   if (screen.name === "activity")
-    return <ActivityScreen act={screen.act} current={logs.entries(localDay(), screen.act.id).at(-1)?.value} name={user.displayName ?? "me"}
-      onSave={(v) => saveEntry(screen.act, v)} onBack={today} />;
-  return <Today user={user} items={items} scheduled={scheduled} remindersOff={remindersOff} onChoose={() => go({ name: "choose" })}
+    return <ActivityScreen act={screen.act} entryFor={(d) => logs.entries(d, screen.act.id).at(-1)?.value}
+      today={localDay()} yesterday={addDays(localDay(), -1)} name={user.displayName ?? "me"}
+      onSave={(v, d) => saveEntry(screen.act, v, d)} onBack={today} />;
+  return <Today user={user} items={items} cheer={cheer} pausedUntil={pausedUntil} scheduled={scheduled} remindersOff={remindersOff} onChoose={() => go({ name: "choose" })}
     onWeek={() => go({ name: "week" })} onAccount={() => go({ name: "account" })} onOpen={(act) => go({ name: "activity", act })} />;
 }
 
-function Today({ user, items, scheduled, remindersOff, onChoose, onWeek, onAccount, onOpen }: {
-  user: User; items: PlanItem[] | null; scheduled: number | null; remindersOff: boolean;
+function Today({ user, items, cheer, pausedUntil, scheduled, remindersOff, onChoose, onWeek, onAccount, onOpen }: {
+  user: User; items: PlanItem[] | null; cheer: Celebration | null; pausedUntil: string | null; scheduled: number | null; remindersOff: boolean;
   onChoose: () => void; onWeek: () => void; onAccount: () => void; onOpen: (a: Activity) => void;
 }) {
   const now = partOfDay();
@@ -217,6 +223,12 @@ function Today({ user, items, scheduled, remindersOff, onChoose, onWeek, onAccou
       .filter((g) => g.items.length);
   }, [now, items]);
 
+  const day = localDay();
+  const restDay = (id: string) => {
+    const it = items?.find((i) => i.activityId === id);
+    return it && !dueOn(it, day) ? weekdayName(nextDue(it, day)) : null;
+  };
+  const paused = !!pausedUntil && pausedUntil >= day;
   const tint = dayTint[now];
   return (
     <ScrollView style={{ backgroundColor: color.mist }} contentContainerStyle={{ paddingBottom: 48 }}>
@@ -226,11 +238,16 @@ function Today({ user, items, scheduled, remindersOff, onChoose, onWeek, onAccou
         <Text style={[s.bandP, { color: tint.fg }]} testID="today-lead">{returning ? tr("today.welcomeBack", lang) : tr("today.lead", lang)}</Text>
       </View>
       <View style={s.body}>
+        {cheer && (
+          <View style={[s.cheer, cheer.big && s.cheerBig]} accessibilityLiveRegion="polite">
+            <Text style={[s.cheerText, cheer.big && { fontSize: 19 }]} testID="celebration">{cheer.big ? "🌟 " : "✨ "}{cheer.text}</Text>
+          </View>
+        )}
         <MoodCard />
         {plan.map((g) => (
           <View key={g.part} style={s.part}>
             <Text style={s.h2} accessibilityRole="header">{tr(`part.${g.part}`, lang)}</Text>
-            <View style={{ gap: 10 }}>{g.items.map((x) => <Tile key={x.id} act={x} part={g.part} onOpen={() => onOpen(x)} />)}</View>
+            <View style={{ gap: 10 }}>{g.items.map((x) => <Tile key={x.id} act={x} part={g.part} rest={restDay(x.id)} onOpen={() => onOpen(x)} />)}</View>
           </View>
         ))}
         {items === null && (
@@ -250,6 +267,10 @@ function Today({ user, items, scheduled, remindersOff, onChoose, onWeek, onAccou
         {remindersOff ? (
           <Text style={[s.statusText, { marginTop: 16 }]} testID="reminder-status">
             Reminders are turned off in your phone settings. Your times are saved for when you turn them on.
+          </Text>
+        ) : paused ? (
+          <Text style={[s.statusText, { marginTop: 16 }]} testID="reminder-status">
+            {tr("account.pausedUntil", lang, { day: weekdayName(pausedUntil!) })}
           </Text>
         ) : !!scheduled && (
           <Text style={[s.statusText, { marginTop: 16 }]} testID="reminder-status">
@@ -296,6 +317,9 @@ const s = StyleSheet.create({
   h2: { fontFamily: "BalooChettan2_500Medium", fontSize: 20, color: color.kayal, marginBottom: 12 },
   tile: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: touch, paddingVertical: 14, paddingHorizontal: 16,
     backgroundColor: color.paper, borderWidth: 1, borderColor: color.line, borderRadius: radius.tile },
+  cheer: { marginTop: 16, padding: 14, borderRadius: 16, backgroundColor: "#FBF3E2", borderWidth: 1, borderColor: color.sun },
+  cheerBig: { padding: 18 },
+  cheerText: { fontFamily: "AtkinsonHyperlegible_700Bold", fontSize: 16, color: color.ink },
   tileDone: { borderColor: color.leaf, backgroundColor: "#F3F8F3" },
   tileEvening: { borderLeftWidth: 4, borderLeftColor: color.dusk },
   tileText: { flex: 1 },
@@ -322,7 +346,7 @@ const s = StyleSheet.create({
   wide: { marginTop: 24, minHeight: touch, alignItems: "center", justifyContent: "center" },
   primary: { borderRadius: radius.pill, backgroundColor: color.kayal },
   primaryText: { fontFamily: "AtkinsonHyperlegible_700Bold", fontSize: 18, color: "#fff" },
-  hintDone: { color: color.leaf, fontFamily: "AtkinsonHyperlegible_700Bold" },
+  hintDone: { color: color.leafText, fontFamily: "AtkinsonHyperlegible_700Bold" },
   langRow: { flexDirection: "row", gap: 10, marginTop: 8 },
   langBtn: { minHeight: 48, paddingHorizontal: 18, borderRadius: radius.pill, borderWidth: 1, borderColor: color.kayal, justifyContent: "center" },
   langOn: { backgroundColor: color.kayal },

@@ -128,9 +128,10 @@ export function createLogSync(auth: Auth, storage: LogStorage) {
         .filter((e) => e.day === day && (!activityId || e.activityId === activityId))
         .sort((a, b) => a.at.localeCompare(b.at));
     },
-    add(activityId: string, value: Record<string, unknown>) {
+    /** day: the user's local day it counts for (today by default; yesterday when filling in a missed one). */
+    add(activityId: string, value: Record<string, unknown>, day = localDay()) {
       if (!state) return;
-      const e: Input = { id: uuid(), activityId, day: localDay(), at: new Date().toISOString(), value };
+      const e: Input = { id: uuid(), activityId, day, at: new Date().toISOString(), value };
       state.entries[e.id] = e;
       state.adds.push(e);
       void persist();

@@ -6,14 +6,21 @@ import { color, radius, touch } from "@swa/design";
 import Help from "./Help";
 import { useLang } from "./lang";
 
-type Props = { act: Activity; current?: Value; name: string; onSave: (v: Value) => void; onBack: () => void };
+type Props = {
+  act: Activity; entryFor: (day: string) => Value | undefined; today: string; yesterday: string; name: string;
+  onSave: (v: Value, day: string) => void; onBack: () => void;
+};
+const copy = (v?: Value): Value => JSON.parse(JSON.stringify(v ?? {}));
 
-/** One activity's own screen: its form, prefilled with today's entry if there is one. Back returns to Today. */
-export default function ActivityScreen({ act, current, name, onSave, onBack }: Props) {
+/** One activity's own screen: its form, prefilled with that day's entry. Can be filled in for yesterday. Back returns to Today. */
+export default function ActivityScreen({ act, entryFor, today, yesterday, name, onSave, onBack }: Props) {
   const lang = useLang();
   const form = formFor(act)!;
-  const [v, setV] = useState<Value>(() => JSON.parse(JSON.stringify(current ?? {})));
+  const [day, setDay] = useState(today);
+  const current = entryFor(day);
+  const [v, setV] = useState<Value>(() => copy(current));
   const [msg, setMsg] = useState<string | null>(null);
+  const pickDay = (d: string) => { setDay(d); setV(copy(entryFor(d))); setMsg(null); };
   const set = (k: string, x: unknown) => setV((cur) => ({ ...cur, [k]: x }));
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => { onBack(); return true; });
@@ -35,7 +42,7 @@ export default function ActivityScreen({ act, current, name, onSave, onBack }: P
     if (form.fields[0].kind === "checks" && !clean.done) clean.done = [];
     const why = validateValue(act, clean);
     if (why) { setMsg(why); return; }
-    onSave(clean);
+    onSave(clean, day);
   }
 
   return (
@@ -49,8 +56,19 @@ export default function ActivityScreen({ act, current, name, onSave, onBack }: P
         <View style={{ paddingHorizontal: 16, gap: 16, marginTop: 20 }}>
           {act.id === "no_harm" && <Text style={a.promise}>I, {name}, give myself assurance that I will not harm myself, as …</Text>}
           {form.intro && <Text style={a.lead}>{pick(form.intro, lang)}</Text>}
+          <View>
+            <Text style={a.label}>{tr("activity.when", lang)}</Text>
+            <View style={a.chips} accessibilityRole="radiogroup" accessibilityLabel={tr("activity.when", lang)}>
+              {([[today, "activity.today", "day-today"], [yesterday, "activity.yesterday", "day-yesterday"]] as const).map(([d, k, id]) => (
+                <Pressable key={id} style={[a.chip, day === d && a.chipOn]} onPress={() => pickDay(d)} accessibilityRole="radio"
+                  accessibilityState={{ checked: day === d }} accessibilityLabel={tr(k, lang)} testID={id}>
+                  <Text style={[a.chipText, day === d && { color: "#fff" }]}>{tr(k, lang)}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
           {current && <Text style={a.lead}>{tr("activity.again", lang)}</Text>}
-          {form.fields.map((f) => <FieldInput key={f.key} f={f} value={v[f.key]} onChange={(x) => set(f.key, x)} />)}
+          {form.fields.map((f) => <FieldInput key={`${day}-${f.key}`} f={f} value={v[f.key]} onChange={(x) => set(f.key, x)} />)}
           {msg && <Text style={a.note} accessibilityRole="alert" testID="activity-message">{msg}</Text>}
           <Pressable style={a.primary} onPress={save} accessibilityRole="button" testID="save-activity">
             <Text style={a.primaryText}>{tr("common.save", lang)}</Text>

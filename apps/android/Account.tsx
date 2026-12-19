@@ -1,16 +1,18 @@
 import { useEffect, useState } from "react";
 import { BackHandler, Pressable, ScrollView, Share, StyleSheet, Switch, Text, TextInput, View } from "react-native";
-import { tr } from "@swa/content";
+import { isoDay, pauseChoices, pauseUntil, tr, weekdayName } from "@swa/content";
 import { color, radius, touch } from "@swa/design";
 import Help from "./Help";
 import { auth } from "./auth";
 import { useLang } from "./lang";
-import { setDiscreet, useDiscreet } from "./settings";
+import { setDiscreet, setPausedUntil, useDiscreet, usePausedUntil } from "./settings";
 
 /** Your account: private reminders, a copy of everything (shared as a file's text), or delete it all. */
 export default function Account({ onBack, onDeleted }: { onBack: () => void; onDeleted: () => Promise<void> }) {
   const lang = useLang();
   const discreet = useDiscreet();
+  const pausedUntil = usePausedUntil();
+  const paused = !!pausedUntil && pausedUntil >= isoDay(new Date());
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [asking, setAsking] = useState(false);
   const [password, setPassword] = useState("");
@@ -53,6 +55,24 @@ export default function Account({ onBack, onDeleted }: { onBack: () => void; onD
           </View>
           <Switch value={discreet} onValueChange={setDiscreet} accessibilityLabel={tr("account.discreet", lang)} testID="discreet"
             trackColor={{ true: color.kayal, false: color.line }} thumbColor="#fff" />
+        </View>
+
+        <View style={[a.row, { flexDirection: "column", alignItems: "stretch" }]} testID="pause">
+          <Text style={a.label} accessibilityRole="header">{tr("account.pause", lang)}</Text>
+          <Text style={a.opt}>{tr("account.pauseHint", lang)}</Text>
+          <View style={a.chips} accessibilityRole="radiogroup" accessibilityLabel={tr("account.pause", lang)}>
+            {pauseChoices.map((n) => {
+              const on = n === 0 ? !paused : paused && pauseUntil(n) === pausedUntil;
+              const label = n === 0 ? tr("account.pauseOff", lang) : n === 1 ? tr("account.pauseDay", lang) : n === 7 ? tr("account.pauseWeek", lang) : tr("account.pauseDays", lang, { n });
+              return (
+                <Pressable key={n} style={[a.chip, on && a.chipOn]} onPress={() => setPausedUntil(pauseUntil(n))}
+                  accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={label} testID={`pause-${n}`}>
+                  <Text style={[a.chipText, on && { color: "#fff" }]}>{label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          {paused && <Text style={[a.opt, { marginTop: 8 }]} accessibilityLiveRegion="polite" testID="pause-status">{tr("account.pausedUntil", lang, { day: weekdayName(pausedUntil!) })}</Text>}
         </View>
 
         <Text style={[a.opt, { marginTop: 24 }]}>{tr("account.exportNote", lang)}</Text>
@@ -104,4 +124,8 @@ const a = StyleSheet.create({
   done: { backgroundColor: "#E8F3EC", borderColor: color.leaf },
   primary: { marginTop: 20, minHeight: touch, borderRadius: radius.pill, backgroundColor: color.kayal, alignItems: "center", justifyContent: "center" },
   primaryText: { fontFamily: bold, fontSize: 18, color: "#fff" },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10 },
+  chip: { minHeight: 48, minWidth: 64, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, borderColor: color.line, backgroundColor: color.paper, alignItems: "center", justifyContent: "center" },
+  chipOn: { backgroundColor: color.kayal, borderColor: color.kayal },
+  chipText: { fontFamily: bold, fontSize: 15, color: color.kayal },
 });
