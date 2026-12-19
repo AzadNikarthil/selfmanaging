@@ -102,7 +102,15 @@ professional sees only those logs (audit row written) → patient revokes → ac
   asked only when a time is picked, cleared on sign-out. Best-effort timing (no exact-alarm permission, may be a few
   minutes late). Denied → times still saved, calm note. Web shows "Reminders ring on the Android app" (web push later).
   Not yet seen: a reminder actually ringing on a device (tests check the scheduled count only).
-- [ ] MVP: logs + offline sync: **next** · summary · EN/ML switch · safety screen
+- [x] MVP logs + offline sync, 19 Dec 2026: `GET/POST /me/logs`, `POST /me/logs/batch`, `DELETE /me/logs/{id}`
+  (path `/batch`, not `:batch` as first planned: Fastify reads `:` as a parameter). Entry id is made by the client →
+  retries are idempotent; deletes are tombstones so a late retry cannot bring an entry back; per-user primary key.
+  Batch accepts/rejects each item (a bad item never blocks the queue). Shared `createLogSync` (api-client): local copy
+  of the last 7 days + queue, saved in localStorage (web) / `swa-logs.json` via expo-file-system (Android, native
+  module already in the APK, no rebuild); syncs on change, on reconnect/app resume, every 20 s while entries wait.
+  Plan is cached per account too, so Today works offline. Counters now log (+ and −); other activity types
+  ("Open" buttons) still need their screens. No PATCH yet (not needed by counters).
+- [ ] MVP: activity screens for checklist / text / sleep log: **next** · summary · EN/ML switch · safety screen
 - [ ] Phase 2 · [ ] Phase 3
 
 ## 8. Blockers and open items (need people, not code)
@@ -158,6 +166,13 @@ professional sees only those logs (audit row written) → patient revokes → ac
 - 19 Dec 2026: native build with Chrome closed: 11 GB free beforehand, build passed with 4 workers. With Chrome open
   only ~6 GB was free; close Chrome first: ask Azad, and only after a yes send SIGTERM to the main process so tabs restore.
 - Maestro `launchApp` grants all permissions by default; use `permissions: { notifications: deny }` to test denial.
+
+- React StrictMode runs effects twice in dev: an async `init()` must not replace state that a first call already
+  loaded (the second load wiped the copy the first sync was filling; counts showed 0 after reload).
+- openapi-typescript turns `{ type: object }` into `Record<string, never>`; add `additionalProperties: true`.
+- A debug Android build cannot start in airplane mode (its JS comes from Metro on the laptop). Offline tests: go
+  offline, act, `stopApp`, reconnect, relaunch. Always restore the network in `onFlowComplete`, or every later flow
+  fails at launch.
 
 **Working**
 - One phase per session; commit and push after each tested step; keep CLAUDE.md and this file current so a new

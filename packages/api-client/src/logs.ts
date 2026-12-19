@@ -147,3 +147,15 @@ export function createLogSync(auth: Auth, storage: LogStorage) {
   return api;
 }
 export type LogSync = ReturnType<typeof createLogSync>;
+
+/** One calm status line for both apps. state: up = all saved, checking = working on it, down = offline. */
+export function describeSync(s: SyncStatus): { state: "up" | "checking" | "down"; text: string } {
+  if (s.online === false) return {
+    state: "down",
+    text: s.pending
+      ? `Offline. ${s.pending === 1 ? "1 entry is" : `${s.pending} entries are`} kept here and will be saved when you are back online.`
+      : "Offline. Your entries will wait here.",
+  };
+  if (s.online === null || s.pending) return { state: "checking", text: s.pending ? "Saving…" : "Connecting…" };
+  return { state: "up", text: "Saved to your account" };
+}

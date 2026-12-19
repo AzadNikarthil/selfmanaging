@@ -1,0 +1,33 @@
+appId: app.selfmanaging
+name: An entry made offline is kept on the phone and saved when the connection returns
+# always restore the network, even when a step fails (else every later flow fails at launch)
+onFlowComplete:
+  - setAirplaneMode: disabled
+---
+- runFlow: subflows/signup.yaml
+- runFlow:
+    file: subflows/choose.yaml
+    env: { ACTIVITY: water }
+- scrollUntilVisible:
+    element: "Saved to your account"
+    timeout: 30000
+- setAirplaneMode: enabled
+- scrollUntilVisible:
+    element: { id: "add-water" }
+    direction: UP
+- tapOn: { id: "add-water" }
+- assertVisible: { id: "count-water", label: "1 of 8" }
+- scrollUntilVisible:
+    element: "Offline. 1 entry is kept here and will be saved when you are back online."
+    timeout: 30000
+# close the app while offline: the entry now lives only in the phone's local file.
+# (A debug build cannot relaunch in airplane mode: it loads its code from Metro on the laptop.)
+- stopApp
+- setAirplaneMode: disabled
+- launchApp
+- extendedWaitUntil:
+    visible: { id: "count-water", label: "1 of 8" }
+    timeout: 30000
+- scrollUntilVisible:
+    element: "Saved to your account"
+    timeout: 60000

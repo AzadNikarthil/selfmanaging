@@ -1,40 +1,55 @@
-import { useEffect, useMemo, useState } from "react";
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useEffect, useMemo, useReducer, useState } from "react";
+import { AppState, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { useFonts } from "expo-font";
 import { BalooChettan2_500Medium, BalooChettan2_700Bold } from "@expo-google-fonts/baloo-chettan-2";
 import { AtkinsonHyperlegible_400Regular, AtkinsonHyperlegible_700Bold } from "@expo-google-fonts/atkinson-hyperlegible";
-import { planApi, type PlanItem, type User } from "@swa/api-client";
+import { describeSync, localDay, planApi, type PlanItem, type User } from "@swa/api-client";
 import { catalogue, type Activity } from "@swa/content";
 import { color, dayTint, partOfDay, radius, touch, type PartOfDay } from "@swa/design";
 
-import { auth } from "./auth";
+import { auth, logs, planCache } from "./auth";
 import Choose from "./Choose";
 import { askPermission, clearReminders, permission, syncReminders, type Permission } from "./reminders";
 import Welcome from "./Welcome";
 
-const api = auth.api;
-const plans = planApi(auth);
+const plans = planApi(auth, planCache);
 
 const greeting: Record<PartOfDay, string> = { morning: "Good morning", day: "Good afternoon", evening: "Good evening", night: "Still awake?" };
 const partName: Record<PartOfDay, string> = { morning: "This morning", day: "Through the day", evening: "This evening", night: "Before sleep" };
 const order: PartOfDay[] = ["morning", "day", "evening", "night"];
 
+/** Re-render when the local log copy or its sync status changes. */
+function useLogs() {
+  const [, bump] = useReducer((x: number) => x + 1, 0);
+  useEffect(() => logs.subscribe(bump), []);
+  return logs;
+}
+
 function Counter({ act }: { act: Activity }) {
+  const l = useLogs();
   const goal = Number(act.config?.goal ?? 1);
-  const [n, setN] = useState(0);
+  const today = l.entries(localDay(), act.id);
+  const n = today.reduce((sum, e) => sum + Number(e.value.n ?? 1), 0);
   const done = n >= goal;
+  const unit = act.config?.unit ?? "";
   return (
     <View style={[s.tile, done && s.tileDone]} testID={`tile-${act.id}`}>
       <View style={s.tileText}>
         <Text style={s.name}>{act.title.en}</Text>
         <Text style={s.hint}>{done ? "Done for today. Well looked after." : act.hint.en}</Text>
+        <View style={[s.dots, { marginTop: 8 }]} accessibilityLabel={`${n} of ${goal}`} testID={`count-${act.id}`}>
+          {Array.from({ length: Math.max(goal, n) }, (_, i) => <View key={i} style={[s.dot, i < n && s.dotOn]} />)}
+        </View>
       </View>
-      <View style={s.dots} accessibilityLabel={`${n} of ${goal}`} testID={`count-${act.id}`}>
-        {Array.from({ length: goal }, (_, i) => <View key={i} style={[s.dot, i < n && s.dotOn]} />)}
-      </View>
-      <Pressable style={s.add} accessibilityRole="button" accessibilityLabel={`Add one ${act.config?.unit ?? ""}`}
-        testID={`add-${act.id}`} onPress={() => setN((v) => v + 1)}>
+      {n > 0 && (
+        <Pressable style={s.less} accessibilityRole="button" accessibilityLabel={`Take one ${unit} away`}
+          testID={`less-${act.id}`} onPress={() => l.remove(today[today.length - 1].id)}>
+          <Text style={s.lessText}>−</Text>
+        </Pressable>
+      )}
+      <Pressable style={s.add} accessibilityRole="button" accessibilityLabel={`Add one ${unit}`}
+        testID={`add-${act.id}`} onPress={() => l.add(act.id, { n: 1 })}>
         <Text style={s.addText}>+</Text>
       </Pressable>
     </View>
@@ -78,6 +93,13 @@ function Signed({ user }: { user: User }) {
   const [perm, setPerm] = useState<Permission | null>(null);
   const [scheduled, setScheduled] = useState<number | null>(null);
   useEffect(() => { plans.load().then(setItems); permission().then(setPerm).catch(() => setPerm("denied")); }, []);
+  // logs: load the local copy, then send waiting entries when the app comes back and every 20 s while any wait
+  useEffect(() => {
+    void logs.init(user.id);
+    const sub = AppState.addEventListener("change", (st) => { if (st === "active") void logs.sync(); });
+    const timer = setInterval(() => { if (logs.status.pending) void logs.sync(); }, 20_000);
+    return () => { sub.remove(); clearInterval(timer); };
+  }, [user.id]);
   // keep the phone's alarms in step with the plan (also after a change made on the web)
   useEffect(() => {
     if (items) syncReminders(items).then(setScheduled).catch(() => setScheduled(0));
@@ -87,13 +109,20 @@ function Signed({ user }: { user: User }) {
   async function save(id: string, reminders: string[]) {
     if (reminders.length && perm !== "granted") setPerm(await askPermission().catch(() => "denied" as const));
     const r = await plans.save(id, reminders);
-    if (r) setItems((cur) => [...(cur ?? []).filter((i) => i.activityId !== id), r]
-      .sort((a, b) => a.addedAt.localeCompare(b.addedAt)));
+    if (r) setItems((cur) => {
+      const next = [...(cur ?? []).filter((i) => i.activityId !== id), r].sort((a, b) => a.addedAt.localeCompare(b.addedAt));
+      void plans.remember(next);
+      return next;
+    });
     return !!r;
   }
   async function remove(id: string) {
     const ok = await plans.remove(id);
-    if (ok) setItems((cur) => (cur ?? []).filter((i) => i.activityId !== id));
+    if (ok) setItems((cur) => {
+      const next = (cur ?? []).filter((i) => i.activityId !== id);
+      void plans.remember(next);
+      return next;
+    });
     return ok;
   }
   const remindersOff = perm === "denied" && !!items?.some((i) => i.reminders.length);
@@ -105,10 +134,7 @@ function Today({ user, items, scheduled, remindersOff, onChoose }: {
   user: User; items: PlanItem[] | null; scheduled: number | null; remindersOff: boolean; onChoose: () => void;
 }) {
   const now = partOfDay();
-  const [db, setDb] = useState<"checking" | "up" | "down">("checking");
-  useEffect(() => {
-    api.GET("/healthz").then(({ data }) => setDb(data?.db === "up" ? "up" : "down")).catch(() => setDb("down"));
-  }, []);
+  const sync = describeSync(useLogs().status);
 
   // The user's plan grouped by the activity's first part of day, starting from now.
   const plan = useMemo(() => {
@@ -159,15 +185,15 @@ function Today({ user, items, scheduled, remindersOff, onChoose }: {
             <Text style={s.link} onPress={() => Linking.openURL("tel:14416")}>call 14416</Text>.
           </Text>
         </View>
-        <View style={s.status} testID="server-status" accessibilityLabel={`server ${db}`}>
-          <View style={[s.statusDot, db === "up" && { backgroundColor: color.leaf }, db === "down" && { backgroundColor: color.sun }]} />
+        <View style={s.status} testID="server-status" accessibilityLabel={`server ${sync.state}`}>
+          <View style={[s.statusDot, sync.state === "up" && { backgroundColor: color.leaf }, sync.state === "down" && { backgroundColor: color.sun }]} />
           <Text style={s.statusText}>
-            {db === "checking" ? "Connecting…" : db === "up" ? "Saved to your account" : "Offline. Your entries will wait here."}
+            {sync.text}
           </Text>
         </View>
         <View style={s.account}>
           <Text style={[s.statusText, { flex: 1 }]}>Signed in as {user.displayName ?? user.email}</Text>
-          <Pressable style={s.open} onPress={() => auth.logout()} accessibilityRole="button" testID="sign-out">
+          <Pressable style={s.open} onPress={async () => { await logs.signOut(); await plans.forget(); await auth.logout(); }} accessibilityRole="button" testID="sign-out">
             <Text style={s.openText}>Sign out</Text>
           </Pressable>
         </View>
@@ -195,6 +221,8 @@ const s = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: color.line },
   dotOn: { backgroundColor: color.leaf },
   add: { width: 48, height: 48, borderRadius: 24, backgroundColor: color.kayal, alignItems: "center", justifyContent: "center" },
+  less: { width: 48, height: 48, borderRadius: 24, borderWidth: 1, borderColor: color.line, backgroundColor: color.paper, alignItems: "center", justifyContent: "center" },
+  lessText: { color: color.kayal, fontSize: 24, lineHeight: 28 },
   addText: { color: "#fff", fontSize: 24, lineHeight: 28 },
   open: { borderWidth: 1, borderColor: color.kayal, borderRadius: radius.pill, paddingVertical: 10, paddingHorizontal: 18 },
   openText: { fontFamily: "AtkinsonHyperlegible_700Bold", color: color.kayal, fontSize: 16 },

@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useReducer, useState } from "react";
-import { localDay, planApi, type PlanItem, type SyncStatus, type User } from "@swa/api-client";
+import { describeSync, localDay, planApi, type PlanItem, type User } from "@swa/api-client";
 import { catalogue, type Activity } from "@swa/content";
 import { dayTint, partOfDay, type PartOfDay } from "@swa/design";
-import { auth, logs } from "./auth";
+import { auth, logs, planCache } from "./auth";
 import Choose from "./Choose";
 import Welcome from "./Welcome";
 
-const plans = planApi(auth);
+const plans = planApi(auth, planCache);
 const greeting: Record<PartOfDay, string> = {
   morning: "Good morning", day: "Good afternoon", evening: "Good evening", night: "Still awake?",
 };
@@ -91,13 +91,20 @@ function Signed({ user }: { user: User }) {
 
   async function save(id: string, reminders: string[]) {
     const r = await plans.save(id, reminders);
-    if (r) setItems((cur) => [...(cur ?? []).filter((i) => i.activityId !== id), r]
-      .sort((a, b) => a.addedAt.localeCompare(b.addedAt)));
+    if (r) setItems((cur) => {
+      const next = [...(cur ?? []).filter((i) => i.activityId !== id), r].sort((a, b) => a.addedAt.localeCompare(b.addedAt));
+      void plans.remember(next);
+      return next;
+    });
     return !!r;
   }
   async function remove(id: string) {
     const ok = await plans.remove(id);
-    if (ok) setItems((cur) => (cur ?? []).filter((i) => i.activityId !== id));
+    if (ok) setItems((cur) => {
+      const next = (cur ?? []).filter((i) => i.activityId !== id);
+      void plans.remember(next);
+      return next;
+    });
     return ok;
   }
   if (choosing) return <Choose items={items ?? []} onSave={save} onRemove={remove} onDone={() => { setChoosing(false); window.scrollTo(0, 0); }} />;
@@ -106,7 +113,7 @@ function Signed({ user }: { user: User }) {
 
 function Today({ user, items, onChoose }: { user: User; items: PlanItem[] | null; onChoose: () => void }) {
   const now = partOfDay();
-  const { status } = useLogs();
+  const sync = describeSync(useLogs().status);
 
   // The user's plan grouped by the activity's first part of day, starting from now.
   const plan = useMemo(() => {
@@ -141,22 +148,14 @@ function Today({ user, items, onChoose }: { user: User; items: PlanItem[] | null
         <strong>If it gets heavy</strong>
         Tele-MANAS is free and open all day and night: <a href="tel:14416">call 14416</a>.
       </aside>
-      <p className="status" data-state={syncState(status)} data-testid="server-status" aria-live="polite">
-        <i />{syncText(status)}
+      <p className="status" data-state={sync.state} data-testid="server-status" aria-live="polite">
+        <i />{sync.text}
       </p>
       <div className="account">
         <span>Signed in as {user.displayName ?? user.email}</span>
-        <button className="ghost" onClick={async () => { await logs.signOut(); await auth.logout(); }}>Sign out</button>
+        <button className="ghost" onClick={async () => { await logs.signOut(); await plans.forget(); await auth.logout(); }}>Sign out</button>
       </div>
     </main>
   );
 }
 
-const syncState = (s: SyncStatus) => (s.online === false ? "down" : s.online === null || s.pending ? "checking" : "up");
-function syncText(s: SyncStatus) {
-  if (s.online === false) return s.pending
-    ? `Offline. ${s.pending === 1 ? "1 entry is" : `${s.pending} entries are`} kept here and will be saved when you are back online.`
-    : "Offline. Your entries will wait here.";
-  if (s.online === null || s.pending) return s.pending ? "Saving…" : "Connecting…";
-  return "Saved to your account";
-}

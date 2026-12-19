@@ -1,21 +1,25 @@
 appId: app.selfmanaging
-name: Today screen talks to the server and logs water
+name: Logs water to the account; take one away; the count comes back after a restart
 ---
 - runFlow: subflows/signup.yaml
 - runFlow:
     file: subflows/choose.yaml
     env: { ACTIVITY: water }
-- tapOn:
-    id: "add-water"
-- tapOn:
-    id: "add-water"
-- assertVisible:
-    id: "count-water"
-    label: "2 of 8"
+- tapOn: { id: "add-water" }
+- tapOn: { id: "add-water" }
+- tapOn: { id: "add-water" }
+- assertVisible: { id: "count-water", label: "3 of 8" }
+- tapOn: { id: "less-water" }
+- assertVisible: { id: "count-water", label: "2 of 8" }
 - scrollUntilVisible:
     element: "call 14416"
 - assertVisible: "If it gets heavy"
 # server status sits at the bottom of the list, below the helpline
 - scrollUntilVisible:
     element: "Saved to your account"
+    timeout: 30000
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: { id: "count-water", label: "2 of 8" }
     timeout: 30000

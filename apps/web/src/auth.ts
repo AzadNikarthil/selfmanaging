@@ -15,3 +15,9 @@ export const logs = createLogSync(auth, {
   async load() { return localStorage.getItem(LOGS); },
   async save(d) { if (d) localStorage.setItem(LOGS, d); else localStorage.removeItem(LOGS); },
 });
+
+const PLAN = "swa.plan";
+export const planCache = {
+  async load() { return localStorage.getItem(PLAN); },
+  async save(d: string | null) { if (d) localStorage.setItem(PLAN, d); else localStorage.removeItem(PLAN); },
+};
