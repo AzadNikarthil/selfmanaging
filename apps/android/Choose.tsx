@@ -80,7 +80,7 @@ function Option({ act, item, onAdd, onRemove, onTime }: {
         </View>
         {ready && (
           <Pressable style={on ? c.chosen : c.open} onPress={on ? onRemove : onAdd} accessibilityRole="button"
-            accessibilityState={{ selected: on }} accessibilityLabel={`${on ? "Remove" : "Add"} ${act.title.en}`}
+            accessibilityState={{ selected: on }} accessibilityLabel={`${on ? "Added" : "Add"} ${act.title.en}`}
             testID={`${on ? "remove" : "choose"}-${act.id}`}>
             <Text style={on ? c.chosenText : c.openText}>{on ? "Added" : "Add"}</Text>
           </Pressable>

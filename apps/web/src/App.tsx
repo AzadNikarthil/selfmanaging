@@ -2,6 +2,7 @@ import { useEffect, useMemo, useReducer, useState } from "react";
 import { describeSync, localDay, planApi, type PlanItem, type User } from "@swa/api-client";
 import { catalogue, type Activity } from "@swa/content";
 import { dayTint, partOfDay, type PartOfDay } from "@swa/design";
+import Help from "./Help";
 import { auth, logs, planCache } from "./auth";
 import Choose from "./Choose";
 import Welcome from "./Welcome";
@@ -32,7 +33,7 @@ function Counter({ act }: { act: Activity }) {
         <div className="hint">{n >= goal ? "Done for today. Well looked after." : act.hint.en}</div>
       </div>
       <div className="count">
-        <div className="dots" aria-label={`${n} of ${goal}`}>
+        <div className="dots" role="img" aria-label={`${n} of ${goal}`}>
           {Array.from({ length: Math.max(goal, n) }, (_, i) => <span key={i} className={`dot${i < n ? " on" : ""}`} />)}
         </div>
         {n > 0 && (
@@ -144,10 +145,7 @@ function Today({ user, items, onChoose }: { user: User; items: PlanItem[] | null
         </div>
       )}
       <button className={`wide ${items?.length ? "ghost" : "primary"}`} onClick={onChoose}>{items?.length ? "Change my activities" : "Choose activities"}</button>
-      <aside className="help">
-        <strong>If it gets heavy</strong>
-        Tele-MANAS is free and open all day and night: <a href="tel:14416">call 14416</a>.
-      </aside>
+      <Help />
       <p className="status" data-state={sync.state} data-testid="server-status" aria-live="polite">
         <i />{sync.text}
       </p>

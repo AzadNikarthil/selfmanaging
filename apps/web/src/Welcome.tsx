@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { privacyNotice, privacyVersion } from "@swa/content";
+import Help from "./Help";
 import { auth } from "./auth";
 
 type Mode = "register" | "login";
@@ -80,11 +81,7 @@ export default function Welcome() {
         {msg && <p className="note" role="alert">{msg}</p>}
         <button className="primary" disabled={busy}>{busy ? "One moment…" : mode === "register" ? "Create my account" : "Sign in"}</button>
       </form>
-
-      <aside className="help">
-        <strong>If it gets heavy</strong>
-        Tele-MANAS is free and open all day and night: <a href="tel:14416">call 14416</a>.
-      </aside>
+      <Help />
     </main>
   );
 }

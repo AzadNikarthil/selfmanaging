@@ -30,7 +30,7 @@ test("a new user chooses activities with a reminder; the plan is saved to the ac
   await page.getByRole("button", { name: "Change my activities" }).click();
   await expect(page.getByTestId("option-water").getByLabel(/remind me at/i)).toHaveValue("09:30");
 
-  await page.getByRole("button", { name: "Remove How was today?" }).click();
+  await page.getByRole("button", { name: "Added How was today?" }).click();
   await expect(page.getByRole("button", { name: "Add How was today?" })).toBeVisible();
   await page.getByRole("button", { name: "Done" }).click();
   await expect(page.locator(".tile", { hasText: "How was today?" })).toHaveCount(0);

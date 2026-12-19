@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { PlanItem } from "@swa/api-client";
+import Help from "./Help";
 import { catalogue, choosable, sections, type Activity, type Section } from "@swa/content";
 
 type Props = {
@@ -42,6 +43,7 @@ export default function Choose({ items, onSave, onRemove, onDone }: Props) {
           </section>
         );
       })}
+      <Help />
       <div className="done-bar">
         <button className="primary" onClick={onDone}>{items.length ? "Done" : "Not now"}</button>
       </div>
@@ -62,7 +64,7 @@ function Option({ act, item, onAdd, onRemove, onTime }: {
         <div className="hint">{ready ? act.hint.en : "Coming soon"}</div>
       </div>
       {ready && (
-        <button className={on ? "chosen" : "open"} aria-pressed={on} aria-label={`${on ? "Remove" : "Add"} ${act.title.en}`}
+        <button className={on ? "chosen" : "open"} aria-pressed={on} aria-label={`${on ? "Added" : "Add"} ${act.title.en}`}
           onClick={on ? onRemove : onAdd}>{on ? "Added" : "Add"}</button>
       )}
       {on && (

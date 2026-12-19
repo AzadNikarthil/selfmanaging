@@ -39,7 +39,9 @@ button { font: inherit; color: inherit; }
 
 .help { margin-top: 36px; padding: 18px 20px; border-radius: 18px; background: var(--paper); border: 1px solid var(--line); }
 .help strong { font: 500 1.15rem var(--display); color: var(--kayal); display: block; }
-.help a { color: var(--kayal); font-weight: 700; }
+.help span { display: block; }
+.help .call { display: inline-flex; align-items: center; min-height: 48px; margin-top: 10px; padding: 0 20px; border-radius: 999px;
+  background: var(--kayal); color: #fff; font-weight: 700; text-decoration: none; }
 
 .status { margin-top: 24px; font-size: .85rem; color: var(--muted); display: flex; gap: 8px; align-items: center; }
 .status i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }

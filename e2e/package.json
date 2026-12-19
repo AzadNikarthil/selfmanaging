@@ -1,1 +1,1 @@
-{"name":"@swa/e2e","private":true,"type":"module","scripts":{"web":"playwright test"},"devDependencies":{"@playwright/test":"^1.66.0"}}
+{"name":"@swa/e2e","private":true,"type":"module","scripts":{"web":"playwright test"},"devDependencies":{"@axe-core/playwright":"^4.14.1","@playwright/test":"^1.66.0"}}
