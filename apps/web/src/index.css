@@ -113,5 +113,20 @@ button { font: inherit; color: inherit; }
 .lang { margin: 24px 0 0; border: 0; padding: 0; }
 .lang legend { color: var(--muted); font-size: .95rem; }
 .note.done { background: #E8F3EC; border-color: var(--leaf, #2F7A4B); }
-.danger-zone { margin-top: 28px; padding-top: 16px; border-top: 1px solid #D8E2E0; }
+.danger-zone { margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--line); }
 .steps-count { font-family: var(--font-head, inherit); font-size: 56px; line-height: 1; margin: 8px 0; color: var(--kayal, #1F4E4A); }
+.mood-card { margin-top: 20px; padding: 16px; background: var(--paper, #fff); border: 1px solid var(--line); border-radius: 20px; }
+.mood-card h2 { margin: 0; }
+.faces { display: flex; gap: 6px; justify-content: space-between; margin-top: 10px; }
+.face-btn { flex: 1; min-width: 48px; min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  border: 1px solid var(--line); border-radius: 16px; background: var(--paper, #fff); font-size: 26px; cursor: pointer; padding: 4px 2px; }
+.face-btn small { font-size: 12px; line-height: 1.1; color: var(--ink); text-align: center; }
+.face-btn[aria-pressed="true"] { border: 2px solid var(--kayal, #1F4E4A); background: #E3EFEC; }
+.choices { border: 0; padding: 0; margin: 0; }
+.choices legend { font-weight: 700; margin-bottom: 8px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { min-height: 48px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--paper, #fff); color: var(--ink); font-size: 16px; cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--kayal, #1F4E4A); color: #fff; border-color: var(--kayal, #1F4E4A); }
+.moods { display: flex; justify-content: space-between; list-style: none; padding: 0; margin: 8px 0 0; }
+.moods li { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 36px; }
+.moods .face { font-size: 24px; line-height: 1.2; }

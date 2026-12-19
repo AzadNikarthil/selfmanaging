@@ -1,5 +1,5 @@
 import { localDay } from "@swa/api-client";
-import { activities, hoursText, pick, tr, weekSummary } from "@swa/content";
+import { activities, hoursText, moodScale, pick, tr, weekSummary } from "@swa/content";
 import Help from "./Help";
 import { useLang } from "./lang";
 import type { LogSync } from "@swa/api-client";
@@ -31,6 +31,23 @@ export default function Week({ logs, onBack }: { logs: LogSync; onBack: () => vo
           </li>
         ))}
       </ol>
+      <section className="part">
+        <h2>{tr("week.mood", lang)}</h2>
+        <p data-testid="week-mood">{w.moodDays === 0 ? tr("week.moodNone", lang) : w.moodDays === 1 ? tr("week.moodDay", lang) : tr("week.moodDays", lang, { n: w.moodDays })}</p>
+        {w.moodDays > 0 && (
+          <ol className="moods" aria-label={tr("week.mood", lang)}>
+            {w.days.map((d) => {
+              const m = moodScale.find((x) => x.value === d.mood);
+              return (
+                <li key={d.day} aria-label={`${d.label}: ${m ? pick(m.label, lang) : "no check-in"}`}>
+                  <span className="face" aria-hidden="true">{m?.face ?? "·"}</span>
+                  <span className="bar-label" aria-hidden="true">{d.label}</span>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </section>
       <section className="part">
         <h2>{tr("week.sleep", lang)}</h2>
         <p data-testid="week-sleep">{w.sleepAvgMin === null ? tr("week.sleepNone", lang) : tr(w.sleepNights === 1 ? "week.sleepOne" : "week.sleepAvg", lang, { hours: hoursText(w.sleepAvgMin), nights: w.sleepNights })}</p>

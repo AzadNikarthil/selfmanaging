@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { localDay, type LogSync } from "@swa/api-client";
-import { activities, hoursText, pick, tr, weekSummary } from "@swa/content";
+import { activities, hoursText, moodScale, pick, tr, weekSummary } from "@swa/content";
 import { color, radius, touch } from "@swa/design";
 import Help from "./Help";
 import { useLang } from "./lang";
@@ -40,6 +40,21 @@ export default function Week({ logs, onBack }: { logs: LogSync; onBack: () => vo
             </View>
           ))}
         </View>
+        <Text style={k.h2} accessibilityRole="header">{tr("week.mood", lang)}</Text>
+        <Text style={k.p} testID="week-mood">{w.moodDays === 0 ? tr("week.moodNone", lang) : w.moodDays === 1 ? tr("week.moodDay", lang) : tr("week.moodDays", lang, { n: w.moodDays })}</Text>
+        {w.moodDays > 0 && (
+          <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 8 }}>
+            {w.days.map((d) => {
+              const m = moodScale.find((x) => x.value === d.mood);
+              return (
+                <View key={d.day} style={{ alignItems: "center", minWidth: 36 }} accessible accessibilityLabel={`${d.label}: ${m ? pick(m.label, lang) : "no check-in"}`} testID={`week-mood-${d.label}`}>
+                  <Text style={{ fontSize: 24 }}>{m?.face ?? "·"}</Text>
+                  <Text style={[k.p, { fontSize: 13 }]}>{d.label}</Text>
+                </View>
+              );
+            })}
+          </View>
+        )}
         <Text style={k.h2} accessibilityRole="header">{tr("week.sleep", lang)}</Text>
         <Text style={k.p} testID="week-sleep">{w.sleepAvgMin === null ? tr("week.sleepNone", lang) : tr(w.sleepNights === 1 ? "week.sleepOne" : "week.sleepAvg", lang, { hours: hoursText(w.sleepAvgMin), nights: w.sleepNights })}</Text>
         {w.waterAvg !== null && <>

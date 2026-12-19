@@ -12,7 +12,22 @@ export type Field =
   | { key: string; kind: "list"; label: Text; max: number; itemMax: number } // the user's own short items
   | { key: string; kind: "text"; label: Text; max: number; optional?: boolean; multiline?: boolean }
   | { key: string; kind: "time"; label: Text; optional?: boolean } // HH:MM
-  | { key: string; kind: "number"; label: Text; min: number; max: number; unit: Text };
+  | { key: string; kind: "number"; label: Text; min: number; max: number; unit: Text }
+  | { key: string; kind: "choice"; label: Text; options: Choice[]; optional?: boolean }; // one tap from a few options
+
+export type Choice = { value: string | number; label: Text; face?: string };
+
+/**
+ * The mood check-in scale (EM-1): five faces, one tap. Placeholder wording until the psychologist approves it.
+ * No red anywhere, and no face is "bad": the lowest is simply "Very low".
+ */
+export const moodScale: Choice[] = [
+  { value: 1, face: "😞", label: t("Very low") },
+  { value: 2, face: "🙁", label: t("Low") },
+  { value: 3, face: "😐", label: t("Okay") },
+  { value: 4, face: "🙂", label: t("Good") },
+  { value: 5, face: "😄", label: t("Very good") },
+];
 
 export type Form = { fields: Field[]; intro?: Text; needOne?: boolean /* at least one field filled */ };
 export type Value = Record<string, unknown>;
@@ -46,10 +61,15 @@ export function formFor(a: Activity): Form | null {
           { key: "bed", kind: "time", label: t("Went to bed") },
           { key: "asleep", kind: "time", label: t("Fell asleep (roughly)"), optional: true },
           { key: "woke", kind: "time", label: t("Woke up") },
+          { key: "wakeups", kind: "choice", label: t("Woke up in the night"), optional: true,
+            options: ["0", "1", "2", "3+"].map((v) => ({ value: v, label: t(v === "0" ? "Not at all" : v === "1" ? "Once" : v === "2" ? "Twice" : "3 or more") })) },
+          { key: "dreamt", kind: "choice", label: t("Any dreams?"), optional: true,
+            options: [{ value: "yes", label: t("Yes") }, { value: "no", label: t("No") }, { value: "unsure", label: t("Not sure") }] },
           longText("disturbances", "Anything that disturbed your sleep?", true),
-          longText("dreams", "Any dreams you remember?", true),
         ],
       };
+    case "mood":
+      return { fields: [{ key: "score", kind: "choice", label: t("How are you today?"), options: moodScale }] };
     case "exercise":
       return { fields: [{ key: "minutes", kind: "number", label: t("How long"), min: 1, max: 300, unit: t("minutes") }] };
   }
@@ -91,6 +111,9 @@ export function validateValue(a: Activity, value: Value): string | null {
       case "time":
         if (typeof v !== "string" || !TIME.test(v)) return `Please give "${f.label.en}" as a time, like 22:30.`;
         break;
+      case "choice":
+        if (!f.options.some((o) => o.value === v)) return `Please choose one for "${f.label.en}".`;
+        break;
       case "number":
         if (!Number.isInteger(v) || (v as number) < f.min || (v as number) > f.max) return `"${f.label.en}" is a number from ${f.min} to ${f.max}.`;
         break;
@@ -116,6 +139,7 @@ export function summarize(a: Activity, v: Value): string {
   const form = formFor(a);
   if (a.id === "sleep_log") { const m = sleepMinutes(v); return m === null ? "Noted" : `About ${hoursText(m)} of sleep`; }
   if (a.id === "exercise") return `${v.minutes} minutes`;
+  if (a.id === "mood") return moodScale.find((m) => m.value === v.score)?.label.en ?? "Noted";
   const f = form?.fields[0];
   if (f?.kind === "checks") return `${(v.done as string[] | undefined)?.length ?? 0} of ${f.options.length} done`;
   if (f?.kind === "list") return `${(v.items as string[] | undefined)?.length ?? 0} on your list`;

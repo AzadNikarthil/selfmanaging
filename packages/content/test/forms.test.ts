@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activities, catalogue, grounding, choosable, formFor, helplines, hoursText, languages, pick, sleepMinutes, strings, summarize, tr, validateValue, weekSummary } from "../src/index.ts";
+import { activities, catalogue, grounding, isDaily, isReturning, moodScale, pickable, weekSummary as ws, choosable, formFor, helplines, hoursText, languages, pick, sleepMinutes, strings, summarize, tr, validateValue, weekSummary } from "../src/index.ts";
 
 const act = (id: string) => activities.find((a) => a.id === id)!;
 
@@ -27,7 +27,10 @@ describe("validateValue", () => {
     ["gratitude", { text: "Thank you to Amma." }],
     ["boundaries", { text: "I can say no to extra work on Sundays." }],
     ["sleep_log", { bed: "23:00", woke: "06:30" }],
-    ["sleep_log", { bed: "23:00", asleep: "23:40", woke: "06:30", disturbances: "", dreams: "a boat" }],
+    ["sleep_log", { bed: "23:00", asleep: "23:40", woke: "06:30", disturbances: "" }],
+    ["sleep_log", { bed: "23:00", woke: "06:30", wakeups: "3+", dreamt: "unsure", disturbances: "Rain" }],
+    ["mood", { score: 1 }],
+    ["mood", { score: 5 }],
     ["exercise", { minutes: 30 }],
   ])("accepts %s %j", (id, v) => {
     expect(validateValue(act(id), v)).toBeNull();
@@ -50,6 +53,15 @@ describe("validateValue", () => {
     ["reflection", { word: "x".repeat(41) }],
     ["affirmation", { text: 5 }],
     ["sleep_log", { bed: "23:00" }],
+    ["sleep_log", { bed: "23:00", woke: "06:30", wakeups: 2 }],
+    ["sleep_log", { bed: "23:00", woke: "06:30", wakeups: "4" }],
+    ["sleep_log", { bed: "23:00", woke: "06:30", dreamt: "maybe" }],
+    ["sleep_log", { bed: "23:00", woke: "06:30", dreams: "free text is no longer asked" }],
+    ["mood", {}],
+    ["mood", { score: 0 }],
+    ["mood", { score: 6 }],
+    ["mood", { score: "3" }],
+    ["mood", { score: 3, note: "x" }],
     ["sleep_log", { bed: "11pm", woke: "06:30" }],
     ["sleep_log", { bed: "24:00", woke: "06:30" }],
     ["exercise", { minutes: 0 }],
@@ -145,6 +157,67 @@ describe("grounding (5-4-3-2-1)", () => {
       expect(t.length).toBeLessThan(120);
       expect(t).not.toMatch(/\b(must|should|failed|wrong you)\b/i);
     }
+  });
+});
+
+describe("mood check-in (one tap)", () => {
+  const mood = act("mood");
+  it("is on Today for everyone: daily, loggable, never in the chooser", () => {
+    expect(isDaily(mood)).toBe(true);
+    expect(choosable(mood)).toBe(true);
+    expect(pickable(mood)).toBe(false);
+    expect(catalogue.filter(isDaily).map((a) => a.id)).toEqual(["mood"]);
+    expect(catalogue.filter(pickable).length).toBe(catalogue.filter(choosable).length - 1);
+  });
+  it("has five faces, 1 to 5, gentle words, one field only", () => {
+    expect(moodScale.map((m) => m.value)).toEqual([1, 2, 3, 4, 5]);
+    expect(moodScale.every((m) => m.face && m.label.en)).toBe(true);
+    for (const m of moodScale) expect(m.label.en).not.toMatch(/bad|terrible|awful|fail/i);
+    expect(formFor(mood)!.fields).toHaveLength(1);
+  });
+  it("sums up as the chosen word", () => {
+    expect(summarize(mood, { score: 4 })).toBe("Good");
+    expect(summarize(mood, { score: 9 })).toBe("Noted");
+  });
+  it("shows in the week by day (last check-in of the day wins) and is left out of 'came back to'", () => {
+    const today = new Date(2026, 11, 19);
+    const w = ws([
+      { activityId: "mood", day: "2026-12-19", value: { score: 2 } },
+      { activityId: "mood", day: "2026-12-19", value: { score: 4 } },
+      { activityId: "mood", day: "2026-12-17", value: { score: 3 } },
+      { activityId: "water", day: "2026-12-17", value: { n: 1 } },
+    ], today);
+    expect(w.days.map((d) => d.mood)).toEqual([null, null, null, null, 3, null, 4]);
+    expect(w.moodDays).toBe(2);
+    expect(w.most.map((m) => m.activityId)).toEqual(["water"]);
+  });
+});
+
+describe("sleep log as taps", () => {
+  const sleep = act("sleep_log");
+  it("asks wake-ups and dreams as choices, not typing; the note is optional", () => {
+    const f = formFor(sleep)!.fields;
+    expect(f.find((x) => x.key === "wakeups")).toMatchObject({ kind: "choice", optional: true });
+    expect(f.find((x) => x.key === "dreamt")).toMatchObject({ kind: "choice", optional: true });
+    expect(f.filter((x) => x.kind === "text").every((x) => "optional" in x && x.optional)).toBe(true);
+  });
+});
+
+describe("welcome back after a gap", () => {
+  const today = new Date(2026, 11, 19, 10);
+  const e = (day: string) => ({ activityId: "water", day, value: { n: 1 } });
+  it("greets after 3 quiet days, for an account older than that", () => {
+    expect(isReturning([e("2026-12-15")], "2026-12-01T00:00:00Z", today)).toBe(true);
+    expect(isReturning([], "2026-12-01T00:00:00Z", today)).toBe(true); // a long gap: nothing left on the phone
+  });
+  it("does not greet a new account, someone active in the last 3 days, or someone who logged today", () => {
+    expect(isReturning([], "2026-12-18T09:00:00Z", today)).toBe(false);
+    expect(isReturning([e("2026-12-16")], "2026-12-01T00:00:00Z", today)).toBe(false);
+    expect(isReturning([e("2026-12-19")], "2026-12-01T00:00:00Z", today)).toBe(false);
+  });
+  it("speaks of starting again, never of missing", () => {
+    expect(tr("today.welcomeBack")).toMatch(/Welcome back/);
+    expect(tr("today.welcomeBack")).not.toMatch(/miss|streak|days? (ago|without)|lost/i);
   });
 });
 

@@ -98,6 +98,18 @@ function FieldInput({ f, value, onChange }: { f: Field; value: unknown; onChange
           <input id={id} type="time" value={(value as string) ?? ""} onChange={(e) => onChange(e.target.value)} />
         </label>
       );
+    case "choice":
+      return (
+        <fieldset className="choices">
+          <legend>{label} {f.optional && <span className="opt">(optional)</span>}</legend>
+          <div className="chips">
+            {f.options.map((o) => (
+              <button type="button" key={String(o.value)} className="chip" aria-pressed={value === o.value}
+                onClick={() => onChange(value === o.value ? undefined : o.value)}>{o.face ? `${o.face} ` : ""}{o.label.en}</button>
+            ))}
+          </div>
+        </fieldset>
+      );
     case "number":
       return (
         <label htmlFor={id}>

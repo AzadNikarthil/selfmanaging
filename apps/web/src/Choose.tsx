@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { PlanItem } from "@swa/api-client";
 import Help from "./Help";
-import { catalogue, choosable, pick, sections, tr, type Activity, type Section } from "@swa/content";
+import { catalogue, choosable, isDaily, pick, sections, tr, type Activity, type Section } from "@swa/content";
 import { useLang } from "./lang";
 
 type Props = {
@@ -30,7 +30,7 @@ export default function Choose({ items, onSave, onRemove, onDone }: Props) {
       </header>
       {msg && <p className="note" role="alert" style={{ marginTop: 16 }}>{msg}</p>}
       {order.map((sec) => {
-        const list = catalogue.filter((a) => a.section === sec);
+        const list = catalogue.filter((a) => a.section === sec && !isDaily(a)); // the mood check-in is on Today for everyone
         if (!list.length) return null;
         return (
           <section className="part" key={sec} aria-labelledby={`sec-${sec}`}>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useReducer, useState } from "react";
 import { describeSync, localDay, planApi, type PlanItem, type User } from "@swa/api-client";
-import { catalogue, languages, pick, summarize, tr, type Activity, type Lang, type Value } from "@swa/content";
+import { catalogue, isReturning, languages, moodScale, pick, summarize, tr, type Activity, type Lang, type Value } from "@swa/content";
 import { dayTint, partOfDay, type PartOfDay } from "@swa/design";
 import Account from "./Account";
 import ActivityScreen from "./ActivityScreen";
@@ -45,6 +45,43 @@ function Counter({ act }: { act: Activity }) {
       </div>
     </div>
   );
+}
+
+/** The daily check-in (EM-1): five faces, one tap; a second tap changes today's answer. On Today for everyone. */
+function MoodCard() {
+  const l = useLogs();
+  const lang = useLang();
+  const mood = catalogue.find((a) => a.id === "mood");
+  const [thanked, setThanked] = useState(false);
+  if (!mood) return null;
+  const today = l.entries(localDay(), "mood");
+  const score = today.at(-1)?.value.score;
+  function choose(v: number) {
+    for (const old of today) l.remove(old.id);
+    l.add("mood", { score: v });
+    setThanked(true);
+  }
+  return (
+    <section className="mood-card" aria-labelledby="mood-title">
+      <h2 id="mood-title">{tr("mood.title", lang)}</h2>
+      <p className="hint">{tr("mood.hint", lang)}</p>
+      <div className="faces" role="group" aria-labelledby="mood-title">
+        {moodScale.map((m) => (
+          <button key={m.value} className="face-btn" aria-pressed={score === m.value} aria-label={pick(m.label, lang)} onClick={() => choose(m.value as number)}>
+            <span aria-hidden="true">{m.face}</span>
+            <small aria-hidden="true">{pick(m.label, lang)}</small>
+          </button>
+        ))}
+      </div>
+      {thanked && <p className="opt" role="status">{tr("mood.saved", lang)}</p>}
+    </section>
+  );
+}
+
+function lastSevenDays(l: ReturnType<typeof useLogs>) {
+  const all = [];
+  for (let i = 0; i < 7; i++) { const d = new Date(); d.setDate(d.getDate() - i); all.push(...l.entries(localDay(d))); }
+  return all;
 }
 
 function Tile({ act, part, onOpen }: { act: Activity; part: PartOfDay; onOpen: () => void }) {
@@ -137,7 +174,9 @@ function Today({ user, items, onChoose, onWeek, onAccount, onOpen }: {
 }) {
   const now = partOfDay();
   const lang = useLang();
-  const sync = describeSync(useLogs().status);
+  const l = useLogs();
+  const sync = describeSync(l.status);
+  const returning = isReturning(lastSevenDays(l), user.createdAt);
 
   // The user's plan grouped by the activity's first part of day, starting from now.
   const plan = useMemo(() => {
@@ -153,8 +192,9 @@ function Today({ user, items, onChoose, onWeek, onAccount, onOpen }: {
     <main className="app">
       <header className="band" style={{ ["--band-bg" as string]: tint.bg, ["--band-fg" as string]: tint.fg }}>
         <h1>{tr(`greet.${now}`, lang)}</h1>
-        <p>{tr("today.lead", lang)}</p>
+        <p data-testid="today-lead">{returning ? tr("today.welcomeBack", lang) : tr("today.lead", lang)}</p>
       </header>
+      <MoodCard />
       {plan.map((g) => (
         <section className="part" key={g.part} aria-labelledby={`h-${g.part}`}>
           <h2 id={`h-${g.part}`}>{tr(`part.${g.part}`, lang)}</h2>

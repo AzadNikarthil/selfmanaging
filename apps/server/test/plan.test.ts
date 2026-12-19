@@ -113,3 +113,14 @@ describe("plan", () => {
     expect((await call("PUT", "/me/plan/activities/DROP%20TABLE", h, { reminders: [] })).statusCode).toBe(400);
   });
 });
+
+describe("the daily mood check-in", () => {
+  it("is listed in the catalogue but cannot be added to a plan (it is on Today for everyone)", async () => {
+    const list = (await app.inject({ method: "GET", url: "/api/v1/activities" })).json();
+    expect(list.find((a: { id: string }) => a.id === "mood")).toMatchObject({ config: { daily: true }, status: "ready" });
+    const res = await call("PUT", "/me/plan/activities/mood", await signUp(), { reminders: [] });
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error).toBe("always_on_today");
+    expectMatchesSpec("/me/plan/activities/{id}", "put", 409, res.json());
+  });
+});

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import type { PlanItem } from "@swa/api-client";
-import { catalogue, choosable, sections, type Activity, type Section } from "@swa/content";
+import { catalogue, choosable, isDaily, sections, type Activity, type Section } from "@swa/content";
 import { color, radius, touch } from "@swa/design";
 import Help from "./Help";
 
@@ -44,7 +44,7 @@ export default function Choose({ items, remindersOff, onSave, onRemove, onDone }
             </Text>
           )}
           {(Object.keys(sections) as Section[]).map((sec) => {
-            const list = catalogue.filter((a) => a.section === sec);
+            const list = catalogue.filter((a) => a.section === sec && !isDaily(a)); // the mood check-in is on Today for everyone
             if (!list.length) return null;
             return (
               <View key={sec} style={{ marginTop: 28 }}>

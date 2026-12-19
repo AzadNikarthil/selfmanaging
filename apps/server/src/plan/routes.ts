@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type pg from "pg";
-import { catalogue, choosable, type Activity } from "@swa/content";
+import { catalogue, choosable, isDaily, type Activity } from "@swa/content";
 import { bodySchema, paramSchemas } from "../spec.js";
 import { requireUser } from "../auth/routes.js";
 
@@ -37,6 +37,7 @@ export async function planRoutes(api: FastifyInstance, { pool }: { pool: pg.Pool
     const a = byId.get((req.params as { id: string }).id);
     if (!a) return err(reply, 404, "not_found", "There is no such activity.");
     if (!choosable(a)) return err(reply, 409, "not_available", "This one is still being written. It will be here soon.");
+    if (isDaily(a)) return err(reply, 409, "always_on_today", "This one is already on Today for everyone.");
     const reminders = [...(req.body as { reminders: string[] }).reminders].sort();
     const { rows } = await pool.query<ItemRow>(
       `insert into plan_items (user_id, activity_id, reminders) values ($1, $2, $3)

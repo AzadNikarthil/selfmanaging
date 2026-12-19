@@ -33,6 +33,10 @@ const screens: [string, (p: Page) => Promise<void>][] = [
     await p.getByRole("button", { name: "More help" }).click();
     await expect(p.getByRole("dialog", { name: "Safety net" })).toBeVisible();
   }],
+  ["Today (mood chosen)", async (p) => {
+    await signUp(p);
+    await p.getByRole("group", { name: "How are you today?" }).getByRole("button", { name: "Good", exact: true }).click();
+  }],
   ["Grounding (5-4-3-2-1)", async (p) => {
     await p.goto("/");
     await p.getByRole("button", { name: "More help" }).click();

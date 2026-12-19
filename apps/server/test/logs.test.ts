@@ -139,6 +139,8 @@ describe("activity values (shared rules from packages/content)", () => {
     ["no_harm", { reason: "my family needs me" }],
     ["reflection", { word: "calm" }],
     ["exercise", { minutes: 20 }],
+    ["mood", { score: 3 }],
+    ["sleep_log", { bed: "23:00", woke: "06:30", wakeups: "1", dreamt: "no" }],
   ])("saves a %s entry", async (id, value) => {
     const h = await signUp();
     const res = await call("POST", "/me/logs", h, entry(id, value));
@@ -151,6 +153,9 @@ describe("activity values (shared rules from packages/content)", () => {
     ["no_harm", {}],
     ["exercise", { minutes: 1000 }],
     ["move_music", {}],
+    ["mood", { score: 6 }],
+    ["mood", { score: "3" }],
+    ["sleep_log", { bed: "23:00", woke: "06:30", dreamt: "maybe" }],
   ])("refuses a bad %s entry with a calm message", async (id, value) => {
     const h = await signUp();
     const res = await call("POST", "/me/logs", h, entry(id, value));

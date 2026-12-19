@@ -148,7 +148,16 @@ professional sees only those logs (audit row written) → patient revokes → ac
     Wording drafted from the requirements: **needs the psychologist's approval**.
   - Under-18 line under "I am 18 or older": the app is for adults, Tele-MANAS is for any age.
   - Android "Keep reminders private" (on by default): lock-screen reminder says only "A gentle reminder".
-- [ ] Group 2 effortless input: one-tap mood (needs #18–19 text), sleep log as taps, kind restart message
+- [x] Group 2 effortless input, 19 Dec 2026:
+  - Mood check-in (EM-1): catalogue activity `mood` (no. 0, `config.daily`), on Today for everyone, never chosen
+    (`pickable` excludes it; `PUT /me/plan/activities/mood` → 409 always_on_today). Five faces 1–5, one tap, a second
+    tap replaces today's answer; offline via the log queue. "Your week" shows a face per day + days checked in; it is
+    left out of "What you came back to". **Wording and faces are placeholders until the psychologist approves**
+    (#18 thermometer / #19 mood diary stay hidden).
+  - Sleep log as taps (SL-1): new form field kind `choice`; "Woke up in the night" 0/1/2/3+ and "Any dreams?"
+    yes/no/not sure; the free-text dreams box is gone, the note stays optional.
+  - Kind restart: `isReturning` (account ≥ 3 days old, nothing logged in the last 3 days nor today) → Today says
+    "Welcome back. Let's start again, gently." Android not E2E-tested for this (needs a clock change); unit + web cover it.
 - [ ] Group 3 feel and habit: small celebrations, templates, interval/every-N-days reminders, pause, log yesterday
 - [ ] Group 4 patterns: monthly/calendar view (keep more than 7 days on the phone)
 - [ ] Phase 2 · [ ] Phase 3
@@ -238,6 +247,9 @@ whether the self-care check-in (SC-4) is MVP, grounding wording.
   swallow a Maestro tap: open screens first, then switch airplane mode on.
 - `assembleRelease` deletes nothing, but a debug APK is not kept around: after a release build, rebuild debug
   (`scripts` build) before running Maestro, or the flows run against old bundled JS.
+- Debug-build "Cannot connect to Expo CLI" toast (after airplane mode or a relaunch) sits at the bottom and takes
+  taps meant for buttons there; Back still works elsewhere, so it looks like an app bug. Scroll buttons to the centre
+  (`centerElement: true`) before tapping in such flows.
 - Native builds with the emulator stopped leave ~7 GB free even with Chrome open; no need to close Chrome then.
 
 **Working**

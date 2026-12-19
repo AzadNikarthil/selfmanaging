@@ -1,0 +1,72 @@
+appId: app.selfmanaging
+name: Mood check-in is one tap on Today, changes not doubles, survives restart and airplane mode; sleep log taps; week faces
+onFlowComplete:
+  - setAirplaneMode: disabled
+---
+- runFlow: subflows/signup.yaml
+# on Today for everyone, even with an empty plan
+- assertVisible: { id: "mood-card" }
+- assertVisible: "How are you today?"
+- assertVisible: { id: "today-lead", text: "Pick one small thing. That is enough for now." }
+- tapOn: { id: "mood-4" }
+- assertVisible: { id: "mood-4", checked: true }
+- assertVisible: { id: "mood-thanks" }
+- tapOn: { id: "mood-3" }
+- assertVisible: { id: "mood-3", checked: true }
+- assertVisible: { id: "mood-4", checked: false }
+- scrollUntilVisible: { element: "Saved to your account", timeout: 30000 }
+# not in the chooser
+- scrollUntilVisible: { element: { id: "open-choose" }, direction: UP }
+- tapOn: { id: "open-choose" }
+- assertNotVisible: { id: "choose-mood" }
+- scrollUntilVisible: { element: { id: "choose-sleep_log" } }
+- tapOn: { id: "choose-sleep_log" }
+- extendedWaitUntil: { visible: { id: "remove-sleep_log" }, timeout: 10000 }
+- scrollUntilVisible: { element: { id: "choose-done" } }
+- tapOn: { id: "choose-done" }
+# kept after a restart
+- stopApp
+- launchApp
+- extendedWaitUntil: { visible: { id: "mood-card" }, timeout: 30000 }
+- assertVisible: { id: "mood-3", checked: true }
+# offline: one tap still works
+- setAirplaneMode: enabled
+- tapOn: { id: "mood-2" }
+- assertVisible: { id: "mood-2", checked: true }
+- setAirplaneMode: disabled
+- scrollUntilVisible: { element: "Saved to your account", timeout: 60000 }
+# sleep log: wake-ups and dreams by tap
+- scrollUntilVisible: { element: { id: "open-sleep_log" } }
+- tapOn: { id: "open-sleep_log" }
+- extendedWaitUntil: { visible: { id: "field-bed" }, timeout: 10000 }
+- waitForAnimationToEnd
+- tapOn: { id: "field-bed" }
+- waitForAnimationToEnd
+- inputText: "23:00"
+- assertVisible: { id: "field-bed", text: "23:00" }
+- tapOn: { id: "field-woke" }
+- waitForAnimationToEnd
+- inputText: "06:30"
+- assertVisible: { id: "field-woke", text: "06:30" }
+- hideKeyboard
+- scrollUntilVisible: { element: { id: "choice-wakeups-2" } }
+- tapOn: { id: "choice-wakeups-2" }
+- scrollUntilVisible: { element: { id: "choice-dreamt-no" } }
+- tapOn: { id: "choice-dreamt-no" }
+- assertVisible: { id: "choice-dreamt-no", checked: true }
+# centred: in debug builds the dev-server warning toast sits at the bottom of the screen and takes the tap
+- scrollUntilVisible: { element: { id: "save-activity" }, centerElement: true }
+- waitForAnimationToEnd
+- tapOn: { id: "save-activity" }
+- extendedWaitUntil: { notVisible: { id: "activity-screen" }, timeout: 10000 }
+- scrollUntilVisible: { element: { id: "summary-sleep_log", text: "About 7 h 30 min of sleep" } }
+- tapOn: { id: "open-sleep_log" }
+- scrollUntilVisible: { element: { id: "choice-wakeups-2" } }
+- assertVisible: { id: "choice-wakeups-2", checked: true }
+- back
+# Your week shows today's face
+- scrollUntilVisible: { element: { id: "open-week" } }
+- tapOn: { id: "open-week" }
+- scrollUntilVisible: { element: { id: "week-mood" } }
+- assertVisible: { id: "week-mood", text: "You checked in on 1 day." }
+- assertVisible: { id: "week-mood-Today", label: "Today: Low" }

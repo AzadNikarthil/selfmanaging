@@ -128,6 +128,23 @@ function FieldInput({ f, value, onChange }: { f: Field; value: unknown; onChange
             accessibilityLabel={label} testID={`field-${f.key}`} />
         </View>
       );
+    case "choice":
+      return (
+        <View>
+          <Text style={a.label}>{label}{f.optional ? " (optional)" : ""}</Text>
+          <View style={a.chips} accessibilityRole="radiogroup" accessibilityLabel={label}>
+            {f.options.map((o) => {
+              const on = value === o.value;
+              return (
+                <Pressable key={String(o.value)} style={[a.chip, on && a.chipOn]} onPress={() => onChange(on ? undefined : o.value)}
+                  accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={o.label.en} testID={`choice-${f.key}-${o.value}`}>
+                  <Text style={[a.chipText, on && { color: "#fff" }]}>{o.face ? `${o.face} ` : ""}{o.label.en}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      );
     case "number":
       return (
         <View>
@@ -160,5 +177,9 @@ const a = StyleSheet.create({
   primaryText: { fontFamily: bold, fontSize: 18, color: "#fff" },
   ghost: { minHeight: 48, borderRadius: radius.pill, borderWidth: 1, borderColor: color.kayal, alignItems: "center", justifyContent: "center", paddingHorizontal: 16 },
   ghostText: { fontFamily: bold, fontSize: 17, color: color.kayal },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  chip: { minHeight: 48, paddingHorizontal: 16, borderRadius: radius.pill, borderWidth: 1, borderColor: color.line, backgroundColor: color.paper, justifyContent: "center" },
+  chipOn: { backgroundColor: color.kayal, borderColor: color.kayal },
+  chipText: { fontFamily: body, fontSize: 16, color: color.ink },
   small: { width: touch, minHeight: touch, borderRadius: 14, borderWidth: 1, borderColor: color.line, alignItems: "center", justifyContent: "center" },
 });

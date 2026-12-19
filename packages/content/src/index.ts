@@ -32,6 +32,9 @@ export const sections: Record<Section, { en: string; ml: string | null }> = {
 };
 
 export const activities: Activity[] = [
+  // Not from the psychologist's doc: the daily one-tap check-in from requirements EM-1 (MUST). On Today for everyone,
+  // never chosen. Wording is a placeholder until the psychologist approves it (#18–19 text still awaited).
+  a(0, "mood", "emotional", "scale_note", ["morning", "day", "evening", "night"], "How are you today?", "One tap. You can change it any time today.", { daily: true }),
   a(1, "water", "self_care", "counter", ["morning", "day", "evening"], "Water", "A glass each hour", { unit: "glass", goal: 8 }),
   a(1, "food", "self_care", "counter", ["morning", "day", "evening"], "Meals", "Two or three meals, or as many as suits you", { unit: "meal", goal: 3 }),
   a(2, "hygiene", "self_care", "checklist", ["morning", "evening"], "Personal care", "Bathing, oiling, massaging", { items: ["Bath", "Oiling", "Massage"] }),
@@ -56,8 +59,12 @@ export const activities: Activity[] = [
 
 /** Activities offered to users (hidden ones left out). */
 export const catalogue = activities.filter((x) => x.status !== "hidden");
-/** Activities a user can add to their day. */
+/** Activities that can be logged (placeholders and hidden ones cannot). */
 export const choosable = (x: Activity) => !x.status;
+/** On Today for everyone without being chosen (the mood check-in). */
+export const isDaily = (x: Activity) => x.config?.daily === true;
+/** Activities a user can add to their plan in "Your day, your choice". */
+export const pickable = (x: Activity) => choosable(x) && !isDaily(x);
 
 export * from "./privacy.ts";
 export * from "./forms.ts";

@@ -5,7 +5,7 @@ import { useFonts } from "expo-font";
 import { BalooChettan2_500Medium, BalooChettan2_700Bold } from "@expo-google-fonts/baloo-chettan-2";
 import { AtkinsonHyperlegible_400Regular, AtkinsonHyperlegible_700Bold } from "@expo-google-fonts/atkinson-hyperlegible";
 import { describeSync, localDay, planApi, type PlanItem, type User } from "@swa/api-client";
-import { catalogue, languages, pick, summarize, tr, type Activity, type Lang, type Value } from "@swa/content";
+import { catalogue, languages, pick, summarize, tr, type Activity, type Lang, type Value, isReturning, moodScale } from "@swa/content";
 import { color, dayTint, partOfDay, radius, touch, type PartOfDay } from "@swa/design";
 
 import Account from "./Account";
@@ -60,6 +60,48 @@ function Counter({ act }: { act: Activity }) {
       </Pressable>
     </View>
   );
+}
+
+/** The daily check-in (EM-1): five faces, one tap; a second tap changes today's answer. On Today for everyone. */
+function MoodCard() {
+  const l = useLogs();
+  const lang = useLang();
+  const [thanked, setThanked] = useState(false);
+  if (!catalogue.some((a) => a.id === "mood")) return null;
+  const today = l.entries(localDay(), "mood");
+  const score = today.at(-1)?.value.score;
+  function choose(v: number) {
+    for (const old of today) l.remove(old.id);
+    l.add("mood", { score: v });
+    setThanked(true);
+  }
+  return (
+    <View style={[s.tile, { flexDirection: "column", alignItems: "stretch", marginTop: 20 }]} testID="mood-card">
+      <Text style={s.name} accessibilityRole="header">{tr("mood.title", lang)}</Text>
+      <Text style={s.hint}>{tr("mood.hint", lang)}</Text>
+      <View style={{ flexDirection: "row", gap: 6, marginTop: 10 }} accessibilityRole="radiogroup" accessibilityLabel={tr("mood.title", lang)}>
+        {moodScale.map((m) => {
+          const on = score === m.value;
+          return (
+            <Pressable key={m.value} onPress={() => choose(m.value as number)} accessibilityRole="radio" accessibilityState={{ checked: on }}
+              accessibilityLabel={pick(m.label, lang)} testID={`mood-${m.value}`}
+              style={{ flex: 1, minHeight: 64, alignItems: "center", justifyContent: "center", borderRadius: 16, borderWidth: on ? 2 : 1,
+                borderColor: on ? color.kayal : color.line, backgroundColor: on ? "#E3EFEC" : color.paper }}>
+              <Text style={{ fontSize: 26 }}>{m.face}</Text>
+              <Text style={{ fontSize: 12, color: color.ink, textAlign: "center" }} numberOfLines={1}>{pick(m.label, lang)}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {thanked && <Text style={[s.hint, { marginTop: 8 }]} accessibilityLiveRegion="polite" testID="mood-thanks">{tr("mood.saved", lang)}</Text>}
+    </View>
+  );
+}
+
+function lastSevenDays(l: ReturnType<typeof useLogs>) {
+  const all = [];
+  for (let i = 0; i < 7; i++) { const d = new Date(); d.setDate(d.getDate() - i); all.push(...l.entries(localDay(d))); }
+  return all;
 }
 
 function Tile({ act, part, onOpen }: { act: Activity; part: PartOfDay; onOpen: () => void }) {
@@ -162,7 +204,9 @@ function Today({ user, items, scheduled, remindersOff, onChoose, onWeek, onAccou
 }) {
   const now = partOfDay();
   const lang = useLang();
-  const sync = describeSync(useLogs().status);
+  const l = useLogs();
+  const sync = describeSync(l.status);
+  const returning = isReturning(lastSevenDays(l), user.createdAt);
 
   // The user's plan grouped by the activity's first part of day, starting from now.
   const plan = useMemo(() => {
@@ -179,9 +223,10 @@ function Today({ user, items, scheduled, remindersOff, onChoose, onWeek, onAccou
       <StatusBar style={now === "night" ? "light" : "dark"} />
       <View style={[s.band, { backgroundColor: tint.bg }]}>
         <Text style={[s.h1, { color: tint.fg }]}>{tr(`greet.${now}`, lang)}</Text>
-        <Text style={[s.bandP, { color: tint.fg }]}>{tr("today.lead", lang)}</Text>
+        <Text style={[s.bandP, { color: tint.fg }]} testID="today-lead">{returning ? tr("today.welcomeBack", lang) : tr("today.lead", lang)}</Text>
       </View>
       <View style={s.body}>
+        <MoodCard />
         {plan.map((g) => (
           <View key={g.part} style={s.part}>
             <Text style={s.h2} accessibilityRole="header">{tr(`part.${g.part}`, lang)}</Text>

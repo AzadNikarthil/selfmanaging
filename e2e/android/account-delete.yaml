@@ -13,7 +13,8 @@ name: Your account - private reminders kept after restart, export, Back, wrong p
 - tapOn: { id: "discreet" }
 - assertVisible: { id: "discreet", checked: false }
 - back
-- extendedWaitUntil: { visible: { id: "open-account" }, timeout: 10000 }
+- extendedWaitUntil: { notVisible: { id: "account" }, timeout: 10000 }
+- scrollUntilVisible: { element: { id: "open-account" } }
 - stopApp
 - launchApp
 - scrollUntilVisible: { element: { id: "open-account" }, timeout: 30000 }
