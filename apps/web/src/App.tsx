@@ -1,12 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
-import { createApi, planApi, type PlanItem, type User } from "@swa/api-client";
+import { useEffect, useMemo, useReducer, useState } from "react";
+import { localDay, planApi, type PlanItem, type SyncStatus, type User } from "@swa/api-client";
 import { catalogue, type Activity } from "@swa/content";
 import { dayTint, partOfDay, type PartOfDay } from "@swa/design";
-import { auth } from "./auth";
+import { auth, logs } from "./auth";
 import Choose from "./Choose";
 import Welcome from "./Welcome";
 
-const api = createApi("/api/v1");
 const plans = planApi(auth);
 const greeting: Record<PartOfDay, string> = {
   morning: "Good morning", day: "Good afternoon", evening: "Good evening", night: "Still awake?",
@@ -14,9 +13,18 @@ const greeting: Record<PartOfDay, string> = {
 const partName: Record<PartOfDay, string> = { morning: "This morning", day: "Through the day", evening: "This evening", night: "Before sleep" };
 const order: PartOfDay[] = ["morning", "day", "evening", "night"];
 
+/** Re-render when the local log copy or its sync status changes. */
+function useLogs() {
+  const [, bump] = useReducer((x: number) => x + 1, 0);
+  useEffect(() => logs.subscribe(bump), []);
+  return logs;
+}
+
 function Counter({ act }: { act: Activity }) {
+  const l = useLogs();
   const goal = Number(act.config?.goal ?? 1);
-  const [n, setN] = useState(0);
+  const today = l.entries(localDay(), act.id);
+  const n = today.reduce((sum, e) => sum + Number(e.value.n ?? 1), 0);
   return (
     <div className="tile" data-done={n >= goal}>
       <div>
@@ -25,9 +33,12 @@ function Counter({ act }: { act: Activity }) {
       </div>
       <div className="count">
         <div className="dots" aria-label={`${n} of ${goal}`}>
-          {Array.from({ length: goal }, (_, i) => <span key={i} className={`dot${i < n ? " on" : ""}`} />)}
+          {Array.from({ length: Math.max(goal, n) }, (_, i) => <span key={i} className={`dot${i < n ? " on" : ""}`} />)}
         </div>
-        <button className="add" aria-label={`Add one ${act.config?.unit ?? ""}`} onClick={() => setN((v) => v + 1)}>+</button>
+        {n > 0 && (
+          <button className="less" aria-label={`Take one ${act.config?.unit ?? ""} away`} onClick={() => l.remove(today[today.length - 1].id)}>−</button>
+        )}
+        <button className="add" aria-label={`Add one ${act.config?.unit ?? ""}`} onClick={() => l.add(act.id, { n: 1 })}>+</button>
       </div>
     </div>
   );
@@ -67,7 +78,15 @@ function Signed({ user }: { user: User }) {
   const [choosing, setChoosing] = useState(false);
   useEffect(() => {
     plans.load().then(setItems);
-  }, []);
+    void logs.init(user.id);
+    // send waiting entries when the connection returns, when the tab comes back, and every 20 s while any wait
+    const sync = () => { if (navigator.onLine) void logs.sync(); };
+    const visible = () => { if (document.visibilityState === "visible") sync(); };
+    const timer = setInterval(() => { if (logs.status.pending) sync(); }, 20_000);
+    window.addEventListener("online", sync);
+    document.addEventListener("visibilitychange", visible);
+    return () => { clearInterval(timer); window.removeEventListener("online", sync); document.removeEventListener("visibilitychange", visible); };
+  }, [user.id]);
   if (items === undefined) return null;
 
   async function save(id: string, reminders: string[]) {
@@ -87,10 +106,7 @@ function Signed({ user }: { user: User }) {
 
 function Today({ user, items, onChoose }: { user: User; items: PlanItem[] | null; onChoose: () => void }) {
   const now = partOfDay();
-  const [db, setDb] = useState<"checking" | "up" | "down">("checking");
-  useEffect(() => {
-    api.GET("/healthz").then(({ data }) => setDb(data?.db === "up" ? "up" : "down")).catch(() => setDb("down"));
-  }, []);
+  const { status } = useLogs();
 
   // The user's plan grouped by the activity's first part of day, starting from now.
   const plan = useMemo(() => {
@@ -125,13 +141,22 @@ function Today({ user, items, onChoose }: { user: User; items: PlanItem[] | null
         <strong>If it gets heavy</strong>
         Tele-MANAS is free and open all day and night: <a href="tel:14416">call 14416</a>.
       </aside>
-      <p className="status" data-state={db} data-testid="server-status">
-        <i />{db === "checking" ? "Connecting…" : db === "up" ? "Saved to your account" : "Offline. Your entries will wait here."}
+      <p className="status" data-state={syncState(status)} data-testid="server-status" aria-live="polite">
+        <i />{syncText(status)}
       </p>
       <div className="account">
         <span>Signed in as {user.displayName ?? user.email}</span>
-        <button className="ghost" onClick={() => auth.logout()}>Sign out</button>
+        <button className="ghost" onClick={async () => { await logs.signOut(); await auth.logout(); }}>Sign out</button>
       </div>
     </main>
   );
+}
+
+const syncState = (s: SyncStatus) => (s.online === false ? "down" : s.online === null || s.pending ? "checking" : "up");
+function syncText(s: SyncStatus) {
+  if (s.online === false) return s.pending
+    ? `Offline. ${s.pending === 1 ? "1 entry is" : `${s.pending} entries are`} kept here and will be saved when you are back online.`
+    : "Offline. Your entries will wait here.";
+  if (s.online === null || s.pending) return s.pending ? "Saving…" : "Connecting…";
+  return "Saved to your account";
 }

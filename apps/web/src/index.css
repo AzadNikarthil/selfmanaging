@@ -79,3 +79,4 @@ button { font: inherit; color: inherit; }
 .empty { margin-top: 32px; padding: 18px 20px; border: 1px dashed var(--line); border-radius: 18px; color: var(--muted); }
 .empty p { margin: 0; }
 .wide { width: 100%; margin-top: 24px; }
+.less { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--paper); color: var(--kayal); font-size: 1.4rem; cursor: pointer; }

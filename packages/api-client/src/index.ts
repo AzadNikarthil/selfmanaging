@@ -9,3 +9,4 @@ export function createApi(baseUrl: string) {
 }
 export * from "./auth";
 export * from "./plan";
+export * from "./logs";

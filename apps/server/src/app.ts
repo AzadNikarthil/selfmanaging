@@ -10,6 +10,7 @@ import { config } from "./config.js";
 import { sharedSchema, spec } from "./spec.js";
 import { authRoutes } from "./auth/routes.js";
 import { planRoutes } from "./plan/routes.js";
+import { logRoutes } from "./logs/routes.js";
 
 export { specPath } from "./spec.js";
 
@@ -56,6 +57,7 @@ export async function buildApp(opts: { databaseUrl?: string; authRateLimit?: num
       });
       await api.register(authRoutes, { pool, rateMax: opts.authRateLimit ?? config.authRateLimit });
       await api.register(planRoutes, { pool });
+      await api.register(logRoutes, { pool });
     },
     { prefix: "/api/v1" },
   );

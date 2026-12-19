@@ -1,0 +1,149 @@
+import type { components } from "./schema";
+import type { Auth } from "./auth";
+
+export type LogEntry = components["schemas"]["LogEntry"];
+type Input = components["schemas"]["LogEntryInput"];
+
+/** Where the local copy lives: localStorage on web, a file on Android. One string per account. */
+export interface LogStorage {
+  load(): Promise<string | null>;
+  save(data: string | null): Promise<void>;
+}
+
+/** online: null = not tried yet; false = last attempt could not reach the server. */
+export type SyncStatus = { pending: number; online: boolean | null; syncing: boolean };
+
+type State = {
+  userId: string;
+  entries: Record<string, Input>; // recent days, server copy + local changes
+  adds: Input[]; // waiting to be sent, in order
+  dels: string[];
+};
+
+const KEEP_DAYS = 7;
+const pad = (n: number) => String(n).padStart(2, "0");
+/** The user's local calendar day, YYYY-MM-DD. */
+export const localDay = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const daysAgo = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return localDay(d); };
+
+function uuid(): string {
+  const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
+  if (c?.randomUUID) return c.randomUUID();
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (ch) => {
+    const r = (Math.random() * 16) | 0;
+    return (ch === "x" ? r : (r & 0x3) | 0x8).toString(16);
+  });
+}
+
+/**
+ * Offline-first activity logs. Every change is saved locally at once and queued; sync() sends the queue
+ * (POST /me/logs/batch, idempotent by client-made id) and then refreshes the last week from the server,
+ * so entries made on another device show up too. Nothing is dropped until the server has answered for it.
+ */
+export function createLogSync(auth: Auth, storage: LogStorage) {
+  let state: State | null = null;
+  let status: SyncStatus = { pending: 0, online: null, syncing: false };
+  let running: Promise<void> | null = null;
+  const listeners = new Set<() => void>();
+
+  const emit = () => {
+    status = { ...status, pending: state ? state.adds.length + state.dels.length : 0 };
+    listeners.forEach((f) => f());
+  };
+  const persist = () => storage.save(state ? JSON.stringify(state) : null).catch(() => {});
+
+  function prune(s: State) {
+    const oldest = daysAgo(KEEP_DAYS);
+    const pending = new Set(s.adds.map((a) => a.id));
+    for (const [id, e] of Object.entries(s.entries)) if (e.day < oldest && !pending.has(id)) delete s.entries[id];
+  }
+
+  async function syncOnce() {
+    const s = state;
+    if (!s) return;
+    status = { ...status, syncing: true };
+    emit();
+    try {
+      const adds = s.adds.slice(0, 200);
+      const dels = s.dels.slice(0, 200);
+      if (adds.length || dels.length) {
+        const { data, response } = await auth.api.POST("/me/logs/batch", { body: { entries: adds, deleted: dels } });
+        if (!data) throw new Error(`sync ${response.status}`);
+        const done = new Set([...data.accepted.map((e) => e.id), ...data.rejected.map((r) => r.id)]);
+        for (const r of data.rejected) delete s.entries[r.id]; // can never be saved: drop it
+        const gone = new Set(data.deleted);
+        s.adds = s.adds.filter((a) => !done.has(a.id));
+        s.dels = s.dels.filter((d) => !gone.has(d));
+      }
+      const { data } = await auth.api.GET("/me/logs", { params: { query: { from: daysAgo(KEEP_DAYS - 1), to: localDay() } } });
+      if (!data) throw new Error("refresh failed");
+      // server copy for the window, then local changes not yet sent on top
+      const oldest = daysAgo(KEEP_DAYS - 1);
+      for (const [id, e] of Object.entries(s.entries)) if (e.day >= oldest) delete s.entries[id];
+      for (const e of data.entries) s.entries[e.id] = { id: e.id, activityId: e.activityId, day: e.day, at: e.at, value: e.value };
+      for (const a of s.adds) s.entries[a.id] = a;
+      for (const d of s.dels) delete s.entries[d];
+      prune(s);
+      status = { ...status, online: true };
+    } catch {
+      status = { ...status, online: false };
+    } finally {
+      status = { ...status, syncing: false };
+      if (state === s) await persist();
+      emit();
+    }
+  }
+
+  const api = {
+    /** Load this account's local copy (call after sign-in), then sync. */
+    async init(userId: string) {
+      let s: State | null = null;
+      try { s = JSON.parse((await storage.load()) ?? "null"); } catch { s = null; }
+      // already loaded for this account (React runs effects twice in dev): keep it, a running sync fills it
+      if (state?.userId !== userId) state = s && s.userId === userId ? s : { userId, entries: {}, adds: [], dels: [] };
+      emit();
+      void api.sync();
+    },
+    /** Send what is waiting and refresh. Safe to call often; runs one at a time. */
+    sync(): Promise<void> {
+      running ??= syncOnce().finally(() => { running = null; });
+      return running;
+    },
+    /** Entries for one local day (default today), oldest first. */
+    entries(day = localDay(), activityId?: string): Input[] {
+      if (!state) return [];
+      return Object.values(state.entries)
+        .filter((e) => e.day === day && (!activityId || e.activityId === activityId))
+        .sort((a, b) => a.at.localeCompare(b.at));
+    },
+    add(activityId: string, value: Record<string, unknown>) {
+      if (!state) return;
+      const e: Input = { id: uuid(), activityId, day: localDay(), at: new Date().toISOString(), value };
+      state.entries[e.id] = e;
+      state.adds.push(e);
+      void persist();
+      emit();
+      void api.sync();
+    },
+    remove(id: string) {
+      if (!state) return;
+      delete state.entries[id];
+      state.dels.push(id);
+      void persist();
+      emit();
+      void api.sync();
+    },
+    get status() { return status; },
+    subscribe(f: () => void) { listeners.add(f); return () => { listeners.delete(f); }; },
+    /** On sign-out: try to send what is waiting, then forget this account's local copy. */
+    async signOut() {
+      if (state && (state.adds.length || state.dels.length)) await api.sync().catch(() => {});
+      state = null;
+      status = { pending: 0, online: null, syncing: false };
+      await storage.save(null).catch(() => {});
+      emit();
+    },
+  };
+  return api;
+}
+export type LogSync = ReturnType<typeof createLogSync>;
