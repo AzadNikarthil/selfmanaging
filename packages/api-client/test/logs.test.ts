@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createLogSync, describeSync, localDay, type LogStorage, type SyncStatus } from "../src/logs";
+import { createLogSync, describeSync, KEEP_DAYS, localDay, type LogStorage, type SyncStatus } from "../src/logs";
 import type { Auth } from "../src/auth";
 
 /** A fake server behind auth.api: records batches, answers GET /me/logs from its own store. */
@@ -97,6 +97,17 @@ describe("adding and removing", () => {
     await logs.sync();
     expect(server.stored.get(e.id)?.deleted).toBe(true);
     expect(logs.entries(day(), "water")).toHaveLength(0);
+  });
+
+  it("lists the entries between two days, oldest day first", async () => {
+    logs.add("water", { n: 1 }, day(-2));
+    logs.add("food", { n: 1 });
+    logs.add("water", { n: 1 }, day(-40));
+    logs.add("water", { n: 1 }, day(-3));
+    expect(logs.between(day(-3), day()).map((e) => [e.day, e.activityId])).toEqual([[day(-3), "water"], [day(-2), "water"], [day(), "food"]]);
+    expect(logs.between(day(-50), day(-30)).map((e) => e.day)).toEqual([day(-40)]);
+    await logs.signOut();
+    expect(logs.between(day(-50), day())).toEqual([]);
   });
 
   it("filters by day and activity, oldest first", async () => {
@@ -233,14 +244,87 @@ describe("merging with the server", () => {
     expect(logs.status).toMatchObject({ pending: 0, online: true });
   });
 
-  it("forgets local entries older than a week", async () => {
+  it("forgets local entries older than the kept window (93 days)", async () => {
     const old = JSON.parse(storage.data!);
-    old.entries["very-old"] = { id: "very-old", activityId: "water", day: day(-30), at: "2020-01-01T00:00:00Z", value: { n: 1 } };
+    old.entries["very-old"] = { id: "very-old", activityId: "water", day: day(-KEEP_DAYS), at: "2020-01-01T00:00:00Z", value: { n: 1 } };
+    old.entries["kept"] = { id: "kept", activityId: "water", day: day(-(KEEP_DAYS - 1)), at: "2020-01-01T00:00:00Z", value: { n: 1 } };
     storage.data = JSON.stringify(old);
+    server.online = false; // offline: only the local prune decides
+    const again = createLogSync({ api: server } as unknown as Auth, storage);
+    await again.init("user-a");
+    server.online = true;
+    await again.sync();
+    expect(again.entries(day(-KEEP_DAYS))).toHaveLength(0);
+    expect(again.keptFrom()).toBe(day(-(KEEP_DAYS - 1)));
+  });
+
+  it("keeps a month-old entry (the old one-week window would have dropped it)", async () => {
+    logs.add("water", { n: 1 }, day(-30));
+    await logs.sync();
+    await logs.sync();
+    expect(logs.entries(day(-30), "water")).toHaveLength(1);
+    const again = createLogSync({ api: server } as unknown as Auth, storage);
+    server.online = false;
+    await again.init("user-a");
+    expect(again.entries(day(-30), "water")).toHaveLength(1); // offline after a restart, still there
+  });
+
+  it("fetches every kept day on the first sync after sign-in, so older entries from another device show up", async () => {
+    server.stored.set("other-old", { id: "other-old", activityId: "water", day: day(-60), at: new Date().toISOString(), value: { n: 2 }, createdAt: "" });
+    const b = createLogSync({ api: server } as unknown as Auth, memoryStorage());
+    await b.init("user-a");
+    await b.sync();
+    expect(b.entries(day(-60)).map((e) => e.id)).toEqual(["other-old"]);
+  });
+
+  it("after the first full refresh, later syncs that day ask for one week only", async () => {
+    const asked: string[] = [];
+    const get = server.GET;
+    server.GET = async (p, o) => { asked.push(o.params.query.from); return get(p, o); };
+    logs.add("water", { n: 1 });
+    await logs.sync();
+    expect(asked.at(-1)).toBe(day(-6));
+    // a new account on this device starts with a full refresh again
+    const n = asked.length;
+    await logs.init("user-b");
+    await logs.sync();
+    expect(asked[n]).toBe(day(-(KEEP_DAYS - 1)));
+    expect(asked.slice(n + 1).every((f) => f === day(-6))).toBe(true);
+  });
+
+  it("does the full refresh again on a new day", async () => {
+    const asked: string[] = [];
+    const get = server.GET;
+    server.GET = async (p, o) => { asked.push(o.params.query.from); return get(p, o); };
+    const st = JSON.parse(storage.data!);
+    st.fullDay = day(-1); // the last full refresh was yesterday
+    storage.data = JSON.stringify(st);
     const again = createLogSync({ api: server } as unknown as Auth, storage);
     await again.init("user-a");
     await again.sync();
-    expect(again.entries(day(-30))).toHaveLength(0);
+    await again.sync();
+    expect(asked[0]).toBe(day(-(KEEP_DAYS - 1)));
+    expect(asked.length).toBeGreaterThan(1);
+    expect(asked.slice(1).every((f) => f === day(-6))).toBe(true); // once a day only
+  });
+
+  it("a quick refresh does not drop older entries it did not ask for", async () => {
+    server.stored.set("old-1", { id: "old-1", activityId: "water", day: day(-20), at: new Date().toISOString(), value: { n: 1 }, createdAt: "" });
+    const b = createLogSync({ api: server } as unknown as Auth, memoryStorage());
+    await b.init("user-a");
+    await b.sync(); // full
+    await b.sync(); // quick
+    expect(b.entries(day(-20))).toHaveLength(1);
+  });
+
+  it("the full refresh asks for a range the server accepts (at most 93 days)", async () => {
+    let span = 0;
+    const get = server.GET;
+    server.GET = async (p, o) => { span = Math.max(span, (Date.parse(o.params.query.to) - Date.parse(o.params.query.from)) / 86_400_000); return get(p, o); };
+    await logs.init("user-c");
+    await logs.sync();
+    expect(span).toBeLessThan(93);
+    expect(span).toBeGreaterThanOrEqual(91); // allow for a clock change in the range
   });
 });
 

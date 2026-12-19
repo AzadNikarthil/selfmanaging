@@ -9,11 +9,12 @@ import { auth, logs, planCache } from "./auth";
 import Choose from "./Choose";
 import { setLang, useLang } from "./lang";
 import Week from "./Week";
+import Month from "./Month";
 import Welcome from "./Welcome";
 
 const plans = planApi(auth, planCache);
 const order: PartOfDay[] = ["morning", "day", "evening", "night"];
-type Screen = { name: "today" } | { name: "choose" } | { name: "week" } | { name: "account" } | { name: "activity"; act: Activity };
+type Screen = { name: "today" } | { name: "choose" } | { name: "week" } | { name: "month" } | { name: "account" } | { name: "activity"; act: Activity };
 
 /** Re-render when the local log copy or its sync status changes. */
 function useLogs() {
@@ -108,7 +109,7 @@ export default function App() {
     const off = auth.onChange(setUser);
     auth.init().then(async (u) => {
       setUser(u);
-      if (u) await auth.api.GET("/me"); // refreshes or signs out if the saved session is stale
+      if (u) await auth.api.GET("/me").catch(() => {}); // refreshes or signs out if the saved session is stale (offline: later)
     });
     return () => { off(); };
   }, []);
@@ -166,7 +167,8 @@ function Signed({ user }: { user: User }) {
   if (screen.name === "choose") return <Choose items={items ?? []} onSave={save} onRemove={remove} onDone={today} />;
   if (screen.name === "account")
     return <Account onBack={today} onDeleted={async () => { await logs.signOut(); await plans.forget(); }} />;
-  if (screen.name === "week") return <Week logs={logs} onBack={today} />;
+  if (screen.name === "week") return <Week logs={logs} onBack={today} onMonth={() => go({ name: "month" })} />;
+  if (screen.name === "month") return <Month logs={logs} onBack={() => go({ name: "week" })} />;
   if (screen.name === "activity")
     return <ActivityScreen act={screen.act} entryFor={(d) => logs.entries(d, screen.act.id).at(-1)?.value}
       today={localDay()} yesterday={addDays(localDay(), -1)} name={user.displayName ?? "me"}

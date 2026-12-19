@@ -173,7 +173,16 @@ professional sees only those logs (audit row written) → patient revokes → ac
     otherwise one of three quiet lines; "Noted for yesterday" for yesterday. Never streaks or misses.
   - Found on the way: the "done" text on done tiles was 3.6:1 contrast (below AA); new token `leafText` (5.8:1).
   - Not E2E-tested on Android: the rest day (needs a clock change; unit + web cover it), alarms actually ringing.
-- [ ] Group 4 patterns: monthly/calendar view (keep more than 7 days on the phone)
+- [x] Group 4 patterns (19 Dec 2026): "Your month" (AP-5, RP-1), opened from Your week
+  - The device keeps 93 days (today + 92, the server's range limit): this month and the two before. The first sync
+    after sign-in and the first each day fetch all 93 days; later syncs fetch one week (small requests).
+  - Calendar (Sunday first): active days get a light leaf tint and a dot (or the day's mood face); empty days stay
+    plain, nothing is "missed". Days to come and days no longer kept cannot be picked. "Earlier month" stops at the
+    oldest kept month with "This device keeps the last three months."
+  - Tap a day: one line per activity (counters summed with their unit, "Written" for text: the words themselves are
+    never shown there). Below: the month's check-ins, sleep average and what you came back to (shared with the week).
+  - Older than 3 months: not shown yet (would need fetching from the server on demand).
+  - Found on the way: the web app had an unhandled error when it started with the server unreachable (now quiet).
 - [ ] Phase 2 · [ ] Phase 3
 
 ### 7a. Gap analysis (19 Dec 2026)
@@ -200,6 +209,9 @@ whether the self-care check-in (SC-4) is MVP, grounding wording.
 | Approve safety-net wording (incl. "If you are in danger right now, call 112") | safety screen | Azad / psychologist |
 
 ## 9. Lessons learned
+**Web E2E offline**: `context.setOffline(true)` then `page.reload()` fails (no service worker); to test "server
+unreachable" after a reload, use `page.route("**/api/v1/**", r => r.abort())`. Seed "another device" with `page.request`.
+
 **Machine (15 GB RAM, 2 GB swap)**
 - 15 Dec 2026: an Android build + emulator + Chrome + agent sessions ran out of memory; the kernel killed Chrome and the
   GNOME session crashed. Cause: React Native C++ compiled for 4 ABIs in parallel on 12 cores (~1.5 GB per compiler).

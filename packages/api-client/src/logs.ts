@@ -18,9 +18,12 @@ type State = {
   entries: Record<string, Input>; // recent days, server copy + local changes
   adds: Input[]; // waiting to be sent, in order
   dels: string[];
+  fullDay?: string; // the local day of the last full refresh (all kept days); later syncs that day refresh one week
 };
 
-const KEEP_DAYS = 7;
+/** Days kept on the device (today and the 92 before it): this month and the two before, for "Your month". 93 is the server's range limit. */
+export const KEEP_DAYS = 93;
+const QUICK_DAYS = 7;
 const pad = (n: number) => String(n).padStart(2, "0");
 /** The user's local calendar day, YYYY-MM-DD. */
 export const localDay = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -37,7 +40,7 @@ function uuid(): string {
 
 /**
  * Offline-first activity logs. Every change is saved locally at once and queued; sync() sends the queue
- * (POST /me/logs/batch, idempotent by client-made id) and then refreshes the last week from the server,
+ * (POST /me/logs/batch, idempotent by client-made id) and then refreshes from the server (all kept days once a day, else the last week),
  * so entries made on another device show up too. Nothing is dropped until the server has answered for it.
  */
 export function createLogSync(auth: Auth, storage: LogStorage) {
@@ -45,6 +48,7 @@ export function createLogSync(auth: Auth, storage: LogStorage) {
   let status: SyncStatus = { pending: 0, online: null, syncing: false };
   let running: Promise<void> | null = null;
   let again = false;
+  let needFull = true; // first sync after init fetches every kept day (entries made on another device)
   const listeners = new Set<() => void>();
 
   const emit = () => {
@@ -54,7 +58,7 @@ export function createLogSync(auth: Auth, storage: LogStorage) {
   const persist = () => storage.save(state ? JSON.stringify(state) : null).catch(() => {});
 
   function prune(s: State) {
-    const oldest = daysAgo(KEEP_DAYS);
+    const oldest = daysAgo(KEEP_DAYS - 1);
     const pending = new Set(s.adds.map((a) => a.id));
     for (const [id, e] of Object.entries(s.entries)) if (e.day < oldest && !pending.has(id)) delete s.entries[id];
   }
@@ -76,10 +80,13 @@ export function createLogSync(auth: Auth, storage: LogStorage) {
         s.adds = s.adds.filter((a) => !done.has(a.id));
         s.dels = s.dels.filter((d) => !gone.has(d));
       }
-      const { data } = await auth.api.GET("/me/logs", { params: { query: { from: daysAgo(KEEP_DAYS - 1), to: localDay() } } });
+      // Once a day (and after init) the whole kept window; otherwise only the last week, to keep each sync small.
+      const full = needFull || s.fullDay !== localDay();
+      const oldest = daysAgo((full ? KEEP_DAYS : QUICK_DAYS) - 1);
+      const { data } = await auth.api.GET("/me/logs", { params: { query: { from: oldest, to: localDay() } } });
       if (!data) throw new Error("refresh failed");
+      if (full) { needFull = false; s.fullDay = localDay(); }
       // server copy for the window, then local changes not yet sent on top
-      const oldest = daysAgo(KEEP_DAYS - 1);
       for (const [id, e] of Object.entries(s.entries)) if (e.day >= oldest) delete s.entries[id];
       for (const e of data.entries) s.entries[e.id] = { id: e.id, activityId: e.activityId, day: e.day, at: e.at, value: e.value };
       for (const a of s.adds) s.entries[a.id] = a;
@@ -101,7 +108,7 @@ export function createLogSync(auth: Auth, storage: LogStorage) {
       let s: State | null = null;
       try { s = JSON.parse((await storage.load()) ?? "null"); } catch { s = null; }
       // already loaded for this account (React runs effects twice in dev): keep it, a running sync fills it
-      if (state?.userId !== userId) state = s && s.userId === userId ? s : { userId, entries: {}, adds: [], dels: [] };
+      if (state?.userId !== userId) { state = s && s.userId === userId ? s : { userId, entries: {}, adds: [], dels: [] }; needFull = true; }
       emit();
       void api.sync();
     },
@@ -128,6 +135,14 @@ export function createLogSync(auth: Auth, storage: LogStorage) {
         .filter((e) => e.day === day && (!activityId || e.activityId === activityId))
         .sort((a, b) => a.at.localeCompare(b.at));
     },
+    /** Entries from one local day to another (inclusive), oldest first: for the month view. */
+    between(from: string, to: string): Input[] {
+      if (!state) return [];
+      return Object.values(state.entries).filter((e) => e.day >= from && e.day <= to)
+        .sort((a, b) => a.day.localeCompare(b.day) || a.at.localeCompare(b.at));
+    },
+    /** The oldest local day kept on this device. */
+    keptFrom: () => daysAgo(KEEP_DAYS - 1),
     /** day: the user's local day it counts for (today by default; yesterday when filling in a missed one). */
     add(activityId: string, value: Record<string, unknown>, day = localDay()) {
       if (!state) return;

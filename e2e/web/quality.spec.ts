@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { choose, signUp, waterTile } from "./helpers";
+import { addWater, choose, signUp, waterTile } from "./helpers";
 
 /** The screens a user meets, each reached from a fresh account. */
 const screens: [string, (p: Page) => Promise<void>][] = [
@@ -52,6 +52,13 @@ const screens: [string, (p: Page) => Promise<void>][] = [
     await signUp(p); await choose(p, "Water");
     await p.getByRole("button", { name: "Your week" }).click();
     await expect(p.getByRole("heading", { name: "Your week" })).toBeVisible();
+  }],
+  ["Your month", async (p) => {
+    await signUp(p); await choose(p, "Water");
+    await addWater(p, 1);
+    await p.getByRole("button", { name: "Your week" }).click();
+    await p.getByRole("button", { name: "See your month" }).click();
+    await expect(p.getByTestId("day-detail")).toContainText("1 glass");
   }],
   ["Safety net", async (p) => {
     await p.goto("/");

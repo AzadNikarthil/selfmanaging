@@ -52,6 +52,14 @@ describe("logs", () => {
     expect(await list(h, "from=2026-12-01&to=2026-12-31&activity=food")).toHaveLength(1);
   });
 
+  it("accepts the 93-day range the apps ask for once a day (today and the 92 before it)", async () => {
+    const h = await signUp();
+    const res = await call("GET", "/me/logs?from=2026-09-18&to=2026-12-19", h);
+    expect(res.statusCode).toBe(200);
+    expectMatchesSpec("/me/logs", "get", 200, res.json());
+    expect((await call("GET", "/me/logs?from=2026-09-17&to=2026-12-19", h)).statusCode).toBe(400); // 94 days
+  });
+
   it("refuses ranges over 93 days or backwards, and bad dates", async () => {
     const h = await signUp();
     expect((await call("GET", "/me/logs?from=2026-01-01&to=2026-12-31", h)).statusCode).toBe(400);

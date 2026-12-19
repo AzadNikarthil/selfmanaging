@@ -1,0 +1,47 @@
+appId: app.selfmanaging
+name: Your month - a calendar of kept days, an older month from another device, a day in detail, offline, Back
+# always restore the network, even when a step fails (else every later flow fails at launch)
+onFlowComplete:
+  - setAirplaneMode: disabled
+---
+- runFlow: subflows/signup.yaml
+- runFlow: { file: subflows/choose.yaml, env: { ACTIVITY: water } }
+- tapOn: { id: "add-water" }
+- tapOn: { id: "add-water" }
+- scrollUntilVisible: { element: "Saved to your account", timeout: 30000 }
+# "another device" logged 3 glasses 40 days ago (older than the old one-week window)
+- runScript:
+    file: scripts/log-old-elsewhere.js
+    env: { EMAIL: "${output.email}", DAYS_AGO: "40", N: "3" }
+# a fresh start fetches every kept day
+- stopApp
+- launchApp
+- extendedWaitUntil: { visible: { id: "count-water", label: "2 of 8" }, timeout: 30000 }
+- scrollUntilVisible: { element: { id: "open-week" }, timeout: 60000, centerElement: true }
+- tapOn: { id: "open-week" }
+- scrollUntilVisible: { element: { id: "open-month" }, timeout: 60000, centerElement: true }
+- tapOn: { id: "open-month" }
+- extendedWaitUntil: { visible: { id: "month-title", text: "${output.thisTitle}" }, timeout: 10000 }
+- assertVisible: { id: "cal-${output.today}", selected: true }
+- assertVisible: { id: "month-next", enabled: false }
+- scrollUntilVisible: { element: { id: "detail-water" }, timeout: 60000, centerElement: true }
+- assertVisible: { id: "detail-water", text: "2 glasses" }
+# offline from here on: everything below comes from the phone's own copy
+- setAirplaneMode: enabled
+- scrollUntilVisible: { element: { id: "month-prev" }, direction: UP, timeout: 60000 }
+- repeat:
+    times: ${output.monthsBack}
+    commands:
+      - tapOn: { id: "month-prev" }
+- assertVisible: { id: "month-title", text: "${output.oldTitle}" }
+- tapOn: { id: "cal-${output.oldDay}" }
+- assertVisible: { id: "cal-${output.oldDay}", selected: true }
+- scrollUntilVisible: { element: { id: "detail-water" }, timeout: 60000, centerElement: true }
+- assertVisible: { id: "detail-water", text: "3 glasses" }
+- assertNotVisible: "missed"
+# Back goes to Your week, then Today
+- back
+- extendedWaitUntil: { visible: { id: "open-month" }, timeout: 10000 }
+- back
+- extendedWaitUntil: { visible: { id: "open-week" }, timeout: 10000 }
+- setAirplaneMode: disabled

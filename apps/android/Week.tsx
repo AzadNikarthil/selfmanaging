@@ -14,8 +14,8 @@ function lastWeek(logs: LogSync) {
 }
 const thisWeek = (logs: LogSync) => weekSummary(lastWeek(logs), new Date(), (id) => activities.some((x) => x.id === id));
 
-/** "Your week": from the entries on this phone (the last 7 days are always kept), so it works offline. */
-export default function Week({ logs, onBack }: { logs: LogSync; onBack: () => void }) {
+/** "Your week": from the entries on this phone (the last 93 days are kept), so it works offline. */
+export default function Week({ logs, onBack, onMonth }: { logs: LogSync; onBack: () => void; onMonth: () => void }) {
   const lang = useLang();
   const w = thisWeek(logs);
   const max = Math.max(1, ...w.days.map((d) => d.activities));
@@ -70,6 +70,9 @@ export default function Week({ logs, onBack }: { logs: LogSync; onBack: () => vo
             </View>
           ))}
         </>}
+        <Pressable style={k.ghost} onPress={onMonth} accessibilityRole="button" testID="open-month">
+          <Text style={k.ghostText}>{tr("month.open", lang)}</Text>
+        </Pressable>
         <Pressable style={k.primary} onPress={onBack} accessibilityRole="button" testID="week-back">
           <Text style={k.primaryText}>{tr("common.back", lang)}</Text>
         </Pressable>
@@ -95,5 +98,7 @@ const k = StyleSheet.create({
   p: { fontFamily: body, fontSize: 17, color: color.ink, lineHeight: 26 },
   row: { flexDirection: "row", justifyContent: "space-between", padding: 14, marginBottom: 8, backgroundColor: color.paper, borderWidth: 1, borderColor: color.line, borderRadius: 14 },
   primary: { marginTop: 28, minHeight: touch, borderRadius: radius.pill, backgroundColor: color.kayal, alignItems: "center", justifyContent: "center" },
+  ghost: { marginTop: 28, minHeight: touch, borderRadius: 14, borderWidth: 1, borderColor: color.line, backgroundColor: color.paper, alignItems: "center", justifyContent: "center" },
+  ghostText: { fontFamily: "AtkinsonHyperlegible_700Bold", fontSize: 18, color: color.kayal },
   primaryText: { fontFamily: "AtkinsonHyperlegible_700Bold", fontSize: 18, color: "#fff" },
 });

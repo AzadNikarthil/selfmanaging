@@ -149,3 +149,23 @@ button { font: inherit; color: inherit; }
 .remind details { margin-top: 4px; }
 .remind summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; color: var(--kayal, #1F4E4A); }
 .remind .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+/* Your month: a calm calendar. Active days get a light leaf tint; empty days stay plain (nothing is "missed"). */
+.month-nav { display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; gap: 8px; margin-top: 20px; }
+.month-nav h2 { margin: 0; text-align: center; font: 500 1.3rem/1.2 var(--display); color: var(--kayal); }
+.month-nav .ghost { padding: 0; font-size: 1.5rem; }
+.month-nav .ghost:disabled { opacity: .45; cursor: default; }
+.cal { width: calc(100% + 16px); margin: 16px -8px 0; border-collapse: separate; border-spacing: 2px; table-layout: fixed; }
+.cal th { font-size: .8rem; font-weight: 700; color: var(--muted); padding-bottom: 4px; }
+.cal td { padding: 0; }
+.cal-day { width: 100%; min-width: 44px; min-height: 52px; display: grid; justify-items: center; align-content: center; gap: 2px; padding: 4px 0;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--paper); color: var(--ink); font: 700 .95rem var(--body); cursor: pointer; }
+.cal-day[data-active="true"] { background: #F3F8F3; border-color: var(--leaf); }
+.cal-day[data-today="true"] { border: 2px solid var(--kayal); }
+.cal-day[aria-pressed="true"] { background: var(--kayal); border-color: var(--kayal); color: #fff; }
+.cal-day:disabled { background: transparent; border-color: transparent; color: var(--muted); cursor: default; }
+.cal-mark { min-height: 1.2em; font-size: .9rem; line-height: 1.2; color: var(--leaf-text); }
+.cal-day[aria-pressed="true"] .cal-mark { color: #fff; }
+.hint-small { margin: 12px 0 0; font-size: .9rem; color: var(--muted); }
+/* the narrowest phones (320 px): use the full width so each day stays a 44 px target */
+@media (max-width: 359px) { .cal { width: calc(100% + 32px); margin: 16px -16px 0; border-spacing: 1px; } }

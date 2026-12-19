@@ -11,8 +11,8 @@ function lastWeek(logs: LogSync) {
 }
 const thisWeek = (logs: LogSync) => weekSummary(lastWeek(logs), new Date(), (id) => activities.some((x) => x.id === id));
 
-/** "Your week": from the entries on this device (the last 7 days are always kept), so it works offline. */
-export default function Week({ logs, onBack }: { logs: LogSync; onBack: () => void }) {
+/** "Your week": from the entries on this device (the last 93 days are kept), so it works offline. */
+export default function Week({ logs, onBack, onMonth }: { logs: LogSync; onBack: () => void; onMonth: () => void }) {
   const lang = useLang();
   const w = thisWeek(logs);
   const max = Math.max(1, ...w.days.map((d) => d.activities));
@@ -69,6 +69,7 @@ export default function Week({ logs, onBack }: { logs: LogSync; onBack: () => vo
           </ul>
         </section>
       )}
+      <button className="ghost wide" onClick={onMonth}>{tr("month.open", lang)}</button>
       <button className="primary wide" onClick={onBack}>{tr("common.back", lang)}</button>
       <Help />
     </main>
