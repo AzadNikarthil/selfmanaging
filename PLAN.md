@@ -156,7 +156,7 @@ professional sees only those logs (audit row written) → patient revokes → ac
 - Maestro `takeScreenshot` only writes inside its own output folder; use `adb exec-out screencap -p > x.png`.
 
 - 19 Dec 2026: native build with Chrome closed: 11 GB free beforehand, build passed with 4 workers. With Chrome open
-  only ~6 GB was free; close Chrome first (Azad allows Claude to close it with SIGTERM so tabs restore).
+  only ~6 GB was free; close Chrome first: ask Azad, and only after a yes send SIGTERM to the main process so tabs restore.
 - Maestro `launchApp` grants all permissions by default; use `permissions: { notifications: deny }` to test denial.
 
 **Working**
