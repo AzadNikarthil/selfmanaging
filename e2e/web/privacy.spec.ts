@@ -10,7 +10,7 @@ test("on a shared browser, the next person sees nothing of the previous person",
 
   // nothing of Anu's is left in this browser
   const keys = await page.evaluate(() => Object.keys(localStorage));
-  expect(keys.filter((k) => k.startsWith("swa."))).toEqual([]);
+  expect(keys.filter((k) => k.startsWith("swa.") && k !== "swa.lang")).toEqual([]); // language is a device setting
 
   await signUp(page, undefined, "Biju");
   await expect(page.getByText("Nothing chosen yet")).toBeVisible();

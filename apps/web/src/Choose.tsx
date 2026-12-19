@@ -1,7 +1,8 @@
 import { useState } from "react";
 import type { PlanItem } from "@swa/api-client";
 import Help from "./Help";
-import { catalogue, choosable, sections, type Activity, type Section } from "@swa/content";
+import { catalogue, choosable, pick, sections, tr, type Activity, type Section } from "@swa/content";
+import { useLang } from "./lang";
 
 type Props = {
   items: PlanItem[];
@@ -12,6 +13,7 @@ type Props = {
 
 /** Pick activities for the day, with an optional reminder time each. Every change is saved at once. */
 export default function Choose({ items, onSave, onRemove, onDone }: Props) {
+  const lang = useLang();
   const [msg, setMsg] = useState<string | null>(null);
   const chosen = new Map(items.map((i) => [i.activityId, i]));
   const order = Object.keys(sections) as Section[];
@@ -23,8 +25,8 @@ export default function Choose({ items, onSave, onRemove, onDone }: Props) {
   return (
     <main className="app">
       <header className="band welcome">
-        <h1>Your day, your choice</h1>
-        <p>Start small. Two or three things is plenty. You can change this any time.</p>
+        <h1>{tr("choose.title", lang)}</h1>
+        <p>{tr("choose.lead", lang)}</p>
       </header>
       {msg && <p className="note" role="alert" style={{ marginTop: 16 }}>{msg}</p>}
       {order.map((sec) => {
@@ -32,7 +34,7 @@ export default function Choose({ items, onSave, onRemove, onDone }: Props) {
         if (!list.length) return null;
         return (
           <section className="part" key={sec} aria-labelledby={`sec-${sec}`}>
-            <h2 id={`sec-${sec}`}>{sections[sec].en}</h2>
+            <h2 id={`sec-${sec}`}>{pick(sections[sec], lang)}</h2>
             <div className="tiles">
               {list.map((a) => (
                 <Option key={a.id} act={a} item={chosen.get(a.id)}
@@ -45,7 +47,7 @@ export default function Choose({ items, onSave, onRemove, onDone }: Props) {
       })}
       <Help />
       <div className="done-bar">
-        <button className="primary" onClick={onDone}>{items.length ? "Done" : "Not now"}</button>
+        <button className="primary" onClick={onDone}>{items.length ? tr("common.done", lang) : tr("common.notNow", lang)}</button>
       </div>
     </main>
   );

@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type pg from "pg";
-import { catalogue, choosable } from "@swa/content";
+import { catalogue, choosable, validateValue } from "@swa/content";
 import { bodySchema, paramSchemas } from "../spec.js";
 import { requireUser } from "../auth/routes.js";
 
@@ -23,12 +23,8 @@ function problem(e: Input): { status: number; error: string; message: string } |
   if (!a) return { status: 404, error: "not_found", message: "There is no such activity." };
   if (!choosable(a)) return { status: 400, error: "not_available", message: "This activity cannot be logged yet." };
   if (JSON.stringify(e.value).length > MAX_VALUE_BYTES) return { status: 400, error: "bad_request", message: "That entry is too long." };
-  if (a.type === "counter") {
-    const keys = Object.keys(e.value);
-    const n = e.value.n;
-    if (keys.length !== 1 || !Number.isInteger(n) || (n as number) < 1 || (n as number) > 50)
-      return { status: 400, error: "bad_request", message: "A counter entry is { n: 1..50 }." };
-  }
+  const why = validateValue(a, e.value);
+  if (why) return { status: 400, error: "bad_request", message: why };
   return null;
 }
 

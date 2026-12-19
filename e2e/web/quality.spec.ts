@@ -13,6 +13,26 @@ const screens: [string, (p: Page) => Promise<void>][] = [
     await p.getByRole("button", { name: "Add Water", exact: true }).click();
     await expect(p.getByRole("button", { name: "Added Water", exact: true })).toBeVisible();
   }],
+  ["Activity form (sleep log)", async (p) => {
+    await signUp(p); await choose(p, "Last night's sleep");
+    await p.getByRole("button", { name: "Open Last night's sleep" }).click();
+    await expect(p.getByLabel("Went to bed")).toBeVisible();
+  }],
+  ["Activity form (checklist + list)", async (p) => {
+    await signUp(p); await choose(p, "Things that bring joy");
+    await p.getByRole("button", { name: "Open Things that bring joy" }).click();
+    await p.getByRole("button", { name: "Add another" }).click();
+  }],
+  ["Your week", async (p) => {
+    await signUp(p); await choose(p, "Water");
+    await p.getByRole("button", { name: "Your week" }).click();
+    await expect(p.getByRole("heading", { name: "Your week" })).toBeVisible();
+  }],
+  ["Safety net", async (p) => {
+    await p.goto("/");
+    await p.getByRole("button", { name: "More help" }).click();
+    await expect(p.getByRole("dialog", { name: "Safety net" })).toBeVisible();
+  }],
 ];
 
 for (const [name, open] of screens) {
@@ -25,7 +45,7 @@ for (const [name, open] of screens) {
 
     test("keeps the helpline in reach", async ({ page }) => {
       await open(page);
-      await expect(page.getByRole("link", { name: "call 14416" })).toHaveAttribute("href", "tel:14416");
+      await expect(page.getByRole("link", { name: "call 14416" }).first()).toHaveAttribute("href", "tel:14416");
     });
 
     test("uses no red and no guilt or alarm words", async ({ page }) => {
@@ -60,7 +80,7 @@ for (const [name, open] of screens) {
       const small = await page.evaluate(() =>
         [...document.querySelectorAll<HTMLElement>("button, a, input, [role=tab]")]
           // a checkbox inside a full-width label row is tapped through its label
-          .filter((el) => el.offsetParent !== null && !el.closest("p, li") && !(el.matches("input[type=checkbox]") && el.closest("label")))
+          .filter((el) => el.offsetParent !== null && !el.closest("p, li") && !(el.matches("input[type=checkbox], input[type=radio]") && el.closest("label")))
           .map((el) => ({ el: el.getAttribute("aria-label") ?? el.textContent?.trim() ?? el.tagName, r: el.getBoundingClientRect() }))
           .filter(({ r }) => r.width < 44 || r.height < 44)
           .map(({ el, r }) => `${el} ${Math.round(r.width)}x${Math.round(r.height)}`));

@@ -128,3 +128,33 @@ describe("batch sync", () => {
     expect((await call("POST", "/me/logs/batch", h, { entries })).statusCode).toBe(400);
   });
 });
+
+describe("activity values (shared rules from packages/content)", () => {
+  const today = "2026-12-19";
+  const entry = (activityId: string, value: object) => ({ id: randomUUID(), activityId, day: today, at: `${today}T04:30:00.000Z`, value });
+  it.each([
+    ["sleep_log", { bed: "23:00", woke: "06:30" }],
+    ["space", { done: ["Made the bed"] }],
+    ["joy_list", { items: ["Music"] }],
+    ["no_harm", { reason: "my family needs me" }],
+    ["reflection", { word: "calm" }],
+    ["exercise", { minutes: 20 }],
+  ])("saves a %s entry", async (id, value) => {
+    const h = await signUp();
+    const res = await call("POST", "/me/logs", h, entry(id, value));
+    expect(res.statusCode).toBe(201);
+    expect(res.json().value).toEqual(value);
+  });
+  it.each([
+    ["sleep_log", { bed: "late", woke: "06:30" }],
+    ["space", { done: ["Flew a kite"] }],
+    ["no_harm", {}],
+    ["exercise", { minutes: 1000 }],
+    ["move_music", {}],
+  ])("refuses a bad %s entry with a calm message", async (id, value) => {
+    const h = await signUp();
+    const res = await call("POST", "/me/logs", h, entry(id, value));
+    expect(res.statusCode).toBe(400);
+    expect(res.json().message).not.toMatch(/invalid|error/i);
+  });
+});

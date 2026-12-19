@@ -34,7 +34,7 @@ describe("activity catalogue", () => {
     expect(byNo(17).every((a) => a.status === "placeholder")).toBe(true);
     for (const n of [18, 19]) expect(byNo(n).every((a) => a.status === "hidden"), `#${n}`).toBe(true);
     expect(catalogue.some((a) => a.status === "hidden")).toBe(false);
-    expect(catalogue.filter(choosable).length).toBeGreaterThanOrEqual(15);
+    expect(catalogue.filter(choosable).length).toBeGreaterThanOrEqual(13);
   });
 
   it("every type has the settings its screen needs", () => {

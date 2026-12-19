@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useReducer, useState } from "react";
 import { describeSync, localDay, planApi, type PlanItem, type User } from "@swa/api-client";
-import { catalogue, type Activity } from "@swa/content";
+import { catalogue, languages, pick, summarize, tr, type Activity, type Lang, type Value } from "@swa/content";
 import { dayTint, partOfDay, type PartOfDay } from "@swa/design";
+import ActivityScreen from "./ActivityScreen";
 import Help from "./Help";
 import { auth, logs, planCache } from "./auth";
 import Choose from "./Choose";
+import { setLang, useLang } from "./lang";
+import Week from "./Week";
 import Welcome from "./Welcome";
 
 const plans = planApi(auth, planCache);
-const greeting: Record<PartOfDay, string> = {
-  morning: "Good morning", day: "Good afternoon", evening: "Good evening", night: "Still awake?",
-};
-const partName: Record<PartOfDay, string> = { morning: "This morning", day: "Through the day", evening: "This evening", night: "Before sleep" };
 const order: PartOfDay[] = ["morning", "day", "evening", "night"];
+type Screen = { name: "today" } | { name: "choose" } | { name: "week" } | { name: "activity"; act: Activity };
 
 /** Re-render when the local log copy or its sync status changes. */
 function useLogs() {
@@ -23,14 +23,15 @@ function useLogs() {
 
 function Counter({ act }: { act: Activity }) {
   const l = useLogs();
+  const lang = useLang();
   const goal = Number(act.config?.goal ?? 1);
   const today = l.entries(localDay(), act.id);
   const n = today.reduce((sum, e) => sum + Number(e.value.n ?? 1), 0);
   return (
     <div className="tile" data-done={n >= goal}>
       <div>
-        <div className="name">{act.title.en}</div>
-        <div className="hint">{n >= goal ? "Done for today. Well looked after." : act.hint.en}</div>
+        <div className="name">{pick(act.title, lang)}</div>
+        <div className="hint">{n >= goal ? tr("tile.counterDone", lang) : pick(act.hint, lang)}</div>
       </div>
       <div className="count">
         <div className="dots" role="img" aria-label={`${n} of ${goal}`}>
@@ -45,15 +46,18 @@ function Counter({ act }: { act: Activity }) {
   );
 }
 
-function Tile({ act, part }: { act: Activity; part: PartOfDay }) {
+function Tile({ act, part, onOpen }: { act: Activity; part: PartOfDay; onOpen: () => void }) {
+  const l = useLogs();
+  const lang = useLang();
   if (act.type === "counter") return <Counter act={act} />;
+  const today = l.entries(localDay(), act.id).at(-1);
   return (
-    <div className={`tile ${part === "evening" ? "evening" : ""}`}>
+    <div className={`tile ${part === "evening" ? "evening" : ""}`} data-done={!!today}>
       <div>
-        <div className="name">{act.title.en}</div>
-        <div className="hint">{act.hint.en}</div>
+        <div className="name">{pick(act.title, lang)}</div>
+        <div className="hint">{today ? summarize(act, today.value) : pick(act.hint, lang)}</div>
       </div>
-      <button className="open">Open</button>
+      <button className="open" aria-label={`Open ${pick(act.title, lang)}`} onClick={onOpen}>{tr("tile.open", lang)}</button>
     </div>
   );
 }
@@ -76,7 +80,8 @@ export default function App() {
 /** Signed-in shell: loads the plan once and switches between Today and Choose. */
 function Signed({ user }: { user: User }) {
   const [items, setItems] = useState<PlanItem[] | null | undefined>(undefined); // null = could not load
-  const [choosing, setChoosing] = useState(false);
+  const [screen, setScreenRaw] = useState<Screen>({ name: "today" });
+  const go = (x: Screen) => { setScreenRaw(x); window.scrollTo(0, 0); };
   useEffect(() => {
     plans.load().then(setItems);
     void logs.init(user.id);
@@ -108,12 +113,27 @@ function Signed({ user }: { user: User }) {
     });
     return ok;
   }
-  if (choosing) return <Choose items={items ?? []} onSave={save} onRemove={remove} onDone={() => { setChoosing(false); window.scrollTo(0, 0); }} />;
-  return <Today user={user} items={items} onChoose={() => { setChoosing(true); window.scrollTo(0, 0); }} />;
+  // today's entry for an activity is replaced, not added to (one reflection a day, one sleep log a night)
+  function saveEntry(act: Activity, value: Value) {
+    for (const old of logs.entries(localDay(), act.id)) logs.remove(old.id);
+    logs.add(act.id, value);
+    go({ name: "today" });
+  }
+  const today = () => go({ name: "today" });
+  if (screen.name === "choose") return <Choose items={items ?? []} onSave={save} onRemove={remove} onDone={today} />;
+  if (screen.name === "week") return <Week logs={logs} onBack={today} />;
+  if (screen.name === "activity")
+    return <ActivityScreen act={screen.act} current={logs.entries(localDay(), screen.act.id).at(-1)?.value} name={user.displayName ?? "me"}
+      onSave={(v) => saveEntry(screen.act, v)} onBack={today} />;
+  return <Today user={user} items={items} onChoose={() => go({ name: "choose" })} onWeek={() => go({ name: "week" })}
+    onOpen={(act) => go({ name: "activity", act })} />;
 }
 
-function Today({ user, items, onChoose }: { user: User; items: PlanItem[] | null; onChoose: () => void }) {
+function Today({ user, items, onChoose, onWeek, onOpen }: {
+  user: User; items: PlanItem[] | null; onChoose: () => void; onWeek: () => void; onOpen: (a: Activity) => void;
+}) {
   const now = partOfDay();
+  const lang = useLang();
   const sync = describeSync(useLogs().status);
 
   // The user's plan grouped by the activity's first part of day, starting from now.
@@ -129,31 +149,40 @@ function Today({ user, items, onChoose }: { user: User; items: PlanItem[] | null
   return (
     <main className="app">
       <header className="band" style={{ ["--band-bg" as string]: tint.bg, ["--band-fg" as string]: tint.fg }}>
-        <h1>{greeting[now]}</h1>
-        <p>Pick one small thing. That is enough for now.</p>
+        <h1>{tr(`greet.${now}`, lang)}</h1>
+        <p>{tr("today.lead", lang)}</p>
       </header>
       {plan.map((g) => (
         <section className="part" key={g.part} aria-labelledby={`h-${g.part}`}>
-          <h2 id={`h-${g.part}`}>{partName[g.part]}</h2>
-          <div className="tiles">{g.items.map((x) => <Tile key={x.id} act={x} part={g.part} />)}</div>
+          <h2 id={`h-${g.part}`}>{tr(`part.${g.part}`, lang)}</h2>
+          <div className="tiles">{g.items.map((x) => <Tile key={x.id} act={x} part={g.part} onOpen={() => onOpen(x)} />)}</div>
         </section>
       ))}
-      {items === null && <p className="note" role="alert" style={{ marginTop: 24 }}>Your activities could not be loaded just now. They are safe; try again in a moment.</p>}
+      {items === null && <p className="note" role="alert" style={{ marginTop: 24 }}>{tr("today.loadFailed", lang)}</p>}
       {items?.length === 0 && (
         <div className="empty">
-          <p>Nothing chosen yet. When you are ready, pick one or two small things.</p>
+          <p>{tr("today.empty", lang)}</p>
         </div>
       )}
-      <button className={`wide ${items?.length ? "ghost" : "primary"}`} onClick={onChoose}>{items?.length ? "Change my activities" : "Choose activities"}</button>
+      <button className={`wide ${items?.length ? "ghost" : "primary"}`} onClick={onChoose}>{items?.length ? tr("today.change", lang) : tr("today.choose", lang)}</button>
+      {!!items?.length && <button className="ghost wide" onClick={onWeek}>{tr("today.week", lang)}</button>}
       <Help />
       <p className="status" data-state={sync.state} data-testid="server-status" aria-live="polite">
         <i />{sync.text}
       </p>
       <div className="account">
-        <span>Signed in as {user.displayName ?? user.email}</span>
-        <button className="ghost" onClick={async () => { await logs.signOut(); await plans.forget(); await auth.logout(); }}>Sign out</button>
+        <span>{tr("account.signedInAs", lang, { name: user.displayName ?? user.email })}</span>
+        <button className="ghost" onClick={async () => { await logs.signOut(); await plans.forget(); await auth.logout(); }}>{tr("account.signOut", lang)}</button>
       </div>
+      <fieldset className="lang">
+        <legend>{tr("account.language", lang)}</legend>
+        {languages.map((l) => (
+          <label className="check" key={l.id} lang={l.id}>
+            <input type="radio" name="lang" checked={lang === l.id} onChange={() => setLang(l.id as Lang)} /> {l.name}
+          </label>
+        ))}
+        {lang === "ml" && <p className="opt" role="status">{tr("account.mlSoon", lang)}</p>}
+      </fieldset>
     </main>
   );
 }
-

@@ -37,12 +37,12 @@ export const activities: Activity[] = [
   a(2, "hygiene", "self_care", "checklist", ["morning", "evening"], "Personal care", "Bathing, oiling, massaging", { items: ["Bath", "Oiling", "Massage"] }),
   a(3, "space", "self_care", "checklist", ["morning", "evening"], "My space", "Bed, clothes, room, bag", { items: ["Made the bed", "Clothes for washing", "Washed clothes", "Cleaned the room", "Packed my bag"] }),
   a(4, "no_harm", "self_care", "text_template", ["morning"], "My promise", "I give myself assurance that I will not harm myself, as …", { template: "I, {name}, give myself assurance that I will not harm myself, as {reason}." }),
-  a(5, "sleep_hygiene", "sleep", "checklist", ["night"], "Getting ready for sleep", "Less water 2 hours before bed, toilet before sleep, a neat bed", { items: ["Less water after {time}", "Toilet before bed", "Neat bed"] }),
+  a(5, "sleep_hygiene", "sleep", "checklist", ["night"], "Getting ready for sleep", "Less water 2 hours before bed, toilet before sleep, a neat bed", { items: ["Less water 2 hours before bed", "Toilet before bed", "Neat bed"] }),
   a(6, "sleep_log", "sleep", "timed_log", ["morning"], "Last night's sleep", "Went to bed, fell asleep, woke up, anything that disturbed you", { fields: ["bed", "asleep", "woke", "disturbances", "dreams"] }),
   a(7, "micro_moves", "somatic", "counter", ["day"], "Little movements", "A small exercise every hour, like 10 squats", { unit: "set", goal: 6 }),
   a(8, "exercise", "somatic", "timed_log", ["morning", "evening"], "Exercise", "15 to 45 minutes", { minutes: [15, 45] }),
-  a(9, "move_music", "somatic", "media", ["day", "evening"], "Move to music", "A short song and simple movements"),
-  a(10, "body_relax", "somatic", "media", ["evening", "night"], "Body relaxation", "Follow a recorded guide"),
+  { ...a(9, "move_music", "somatic", "media", ["day", "evening"], "Move to music", "A short song and simple movements"), status: "placeholder" }, // needs the recordings
+  { ...a(10, "body_relax", "somatic", "media", ["evening", "night"], "Body relaxation", "Follow a recorded guide"), status: "placeholder" }, // needs the recordings
   a(11, "dance", "somatic", "counter", ["day", "evening"], "Dance", "To a song you know", { unit: "song", goal: 1 }),
   a(12, "joy_list", "journaling", "checklist", ["day"], "Things that bring joy", "Your own lists: 5 that make you happy, 5 that relax you", { userItems: true, min: 5 }),
   a(13, "reflection", "journaling", "text_template", ["evening"], "How was today?", "One word, one sentence, a few lines", { fields: ["word", "sentence", "lines"] }),
@@ -60,3 +60,7 @@ export const catalogue = activities.filter((x) => x.status !== "hidden");
 export const choosable = (x: Activity) => !x.status;
 
 export * from "./privacy.ts";
+export * from "./forms.ts";
+export * from "./week.ts";
+export * from "./safety.ts";
+export * from "./strings.ts";

@@ -82,3 +82,33 @@ button { font: inherit; color: inherit; }
 .empty p { margin: 0; }
 .wide { width: 100%; margin-top: 24px; }
 .less { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--paper); color: var(--kayal); font-size: 1.4rem; cursor: pointer; }
+
+/* Activity screens, week, safety */
+.lead { margin: 20px 0 0; color: var(--muted); }
+.promise { margin: 24px 0 0; font: 500 1.15rem/1.4 var(--display); color: var(--kayal); }
+.form textarea { min-height: 112px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); font: 400 1rem var(--body); color: var(--ink); width: 100%; resize: vertical; }
+.checks { border: 1px solid var(--line); border-radius: 14px; background: var(--paper); padding: 8px 16px 12px; margin: 0; display: grid; gap: 4px; }
+.checks legend { font-weight: 700; padding: 0 4px; }
+.list-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.list-row input { min-height: var(--touch); padding: 0 14px; border: 1px solid var(--line); border-radius: 14px; font: 400 1rem var(--body); }
+.tile[data-done="true"] .hint { color: var(--leaf); font-weight: 700; }
+.help-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.help-actions .call { margin-top: 0; }
+.help-actions .ghost { min-height: 48px; }
+.overlay { position: fixed; inset: 0; z-index: 10; overflow-y: auto; background: var(--mist); }
+.helpline { grid-template-columns: 1fr; }
+.helpline .call { justify-self: start; }
+.emergency { margin: 20px 0 0; font-weight: 700; }
+.emergency a { color: var(--kayal); }
+.empty span { display: block; }
+.week-message { font: 500 1.2rem/1.4 var(--display); color: var(--kayal); }
+.bars { list-style: none; margin: 24px 0 0; padding: 16px; height: 180px; display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px;
+  align-items: end; background: var(--paper); border: 1px solid var(--line); border-radius: 18px; }
+.bars li { height: 100%; display: grid; grid-template-rows: 1fr auto; justify-items: center; gap: 6px; }
+.bar { align-self: end; width: 70%; min-height: 4px; border-radius: 8px 8px 2px 2px; background: var(--leaf); }
+.bar[data-empty="true"] { background: var(--line); }
+.bar-label { font-size: .8rem; color: var(--muted); }
+.most { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.most li { display: flex; justify-content: space-between; padding: 12px 16px; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; }
+.lang { margin: 24px 0 0; border: 0; padding: 0; }
+.lang legend { color: var(--muted); font-size: .95rem; }
